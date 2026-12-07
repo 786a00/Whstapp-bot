@@ -1,0 +1,26 @@
+{
+  "name": "ikickpro",
+  "version": "2.0.0",
+  "description": "iKickPro - multi-user WhatsApp bot (QR / pairing code, no external API)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.18",
+    "axios": "^1.7.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "google-tts-api": "^2.0.2",
+    "pino": "^8.19.0",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.33.5",
+    "wa-sticker-formatter": "^4.4.4",
+    "better-sqlite3": "^11.5.0"
+  }
+}
