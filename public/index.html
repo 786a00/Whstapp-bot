@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iKickPro Panel</title>
+<style>
+:root{--bg:#0f1115;--card:#181b22;--tx:#e8eaf0;--mut:#8b91a0;--ac:#25d366;--bd:#2a2f3a;--red:#e5484d;--amb:#f5a623}
+@media(prefers-color-scheme:light){:root{--bg:#f3f5f8;--card:#fff;--tx:#14171f;--mut:#667085;--bd:#dde2ea}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 10px}.mut{color:var(--mut);font-size:13px}
+input,select,textarea{width:100%;padding:10px;border-radius:9px;border:1px solid var(--bd);background:transparent;color:var(--tx);font:inherit;margin:4px 0 8px}
+select option{color:#000}
+button{padding:9px 14px;border:0;border-radius:9px;background:var(--ac);color:#06210f;font-weight:600;cursor:pointer;font:inherit;font-weight:600}
+button.s{background:transparent;border:1px solid var(--bd);color:var(--tx)}button.r{background:var(--red);color:#fff}button.sm{padding:5px 10px;font-size:13px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}.tabs button{background:transparent;border:1px solid var(--bd);color:var(--tx);white-space:nowrap}.tabs button.on{background:var(--ac);color:#06210f;border-color:var(--ac)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 6px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+.tag{padding:2px 8px;border-radius:99px;font-size:12px;border:1px solid var(--bd)}.ok{color:var(--ac)}.bad{color:var(--red)}.warn{color:var(--amb)}
+.scroll{overflow-x:auto}.code{font:700 30px ui-monospace,monospace;letter-spacing:5px}
+img.qr{width:240px;background:#fff;padding:8px;border-radius:10px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;display:none;z-index:9}
+</style></head><body><div class="wrap" id="app"></div><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let me=null,tab='dash',timer=null;
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3200)}
+async function api(p,m='GET',b){const r=await fetch('/api'+p,{method:m,headers:b?{'Content-Type':'application/json'}:(m!=='GET'?{'Content-Type':'application/json'}:{}),body:b?JSON.stringify(b):(m!=='GET'?'{}':undefined)});
+  const j=await r.json().catch(()=>({}));if(r.status===401&&me){me=null;boot();}if(!r.ok){toast(j.error||'Error');throw new Error(j.error)}return j}
+const fd=ms=>ms?new Date(ms).toLocaleDateString('en-GB'):'-', left=ms=>Math.ceil((ms-Date.now())/864e5);
+const val=id=>document.getElementById(id).value;
+
+async function boot(){clearInterval(timer);try{me=await api('/me')}catch{return login()}shell()}
+function login(){$('#app').innerHTML=`<div class="card" style="max-width:360px;margin:12vh auto"><h1>⚡ iKickPro</h1><p class="mut">Panel login</p>
+<input id="u" placeholder="Username" autocapitalize="off"><input id="p" type="password" placeholder="Password"><button style="width:100%" id="lg">Login</button></div>`;
+ const go=async()=>{try{await api('/login','POST',{username:val('u'),password:val('p')});boot()}catch{}};$('#lg').onclick=go;$('#p').onkeydown=e=>e.key==='Enter'&&go()}
+function shell(){
+ const t=[['dash','Dashboard'],['prod','Products'],['ord','Orders'],['pay','Payments']];
+ if(me.role==='super')t.push(['adm','Admins'],['plan','Plans']);
+ const sub=me.role==='super'?'<span class="tag ok">Super Admin</span>':me.running?`<span class="tag ok">Active · ${left(me.expires_at)} din baqi (${fd(me.expires_at)})</span>`:'<span class="tag bad">Subscription khatam / band</span>';
+ $('#app').innerHTML=`<div class="top"><div><h1>⚡ iKickPro</h1><span class="mut">${esc(me.name)} (@${esc(me.username)})</span></div><div>${sub} <button class="s sm" id="so">Logout</button></div></div>
+ <div class="tabs">${t.map(x=>`<button data-t="${x[0]}" class="${x[0]===tab?'on':''}">${x[1]}</button>`).join('')}</div><div id="view"></div>`;
+ $('#so').onclick=async()=>{await api('/signout','POST');me=null;login()};
+ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;shell()});
+ clearInterval(timer);({dash,prod,ord,pay:payv,adm,plan})[tab]();
+}
+// ---------- Dashboard: WhatsApp link ----------
+async function dash(){
+ $('#view').innerHTML=`<div class="card"><h2>WhatsApp Bot</h2><div id="wa"></div></div>
+ <div class="card"><h2>Kaise kaam karta hai</h2><p class="mut">1) WhatsApp connect karein 2) Products mein tool + stock (username:password) daalein 3) Payments mein JazzCash ya manual number set karein. Customer WhatsApp par <b>.store</b> likh kar kharidta hai; payment verify hote hi account usay mil jata hai.</p></div>`;
+ const draw=async()=>{const s=await api('/wa/status'),o=$('#wa');if(!o)return clearInterval(timer);
+  if(s.state==='connected'){o.innerHTML=`<p class="ok"><b>✅ Connected</b> +${esc(s.number)}</p><p class="mut">Kisi bhi chat mein <b>.menu</b> likhein.</p><button class="r sm" id="x">Disconnect</button>`;$('#x').onclick=async()=>{if(confirm('Disconnect?')){await api('/wa/logout','POST');dash()}}}
+  else if(s.state==='qr')o.innerHTML=`<img class="qr" src="${s.qr}"><p class="mut">WhatsApp → Linked Devices → Link a Device → scan</p>`;
+  else if(s.state==='pairing')o.innerHTML=`<div class="code">${esc(s.code)}</div><p class="mut">WhatsApp → Linked Devices → Link a Device → <b>Link with phone number instead</b></p>`;
+  else if(s.state==='connecting')o.textContent='Connecting...';
+  else o.innerHTML=`<div class="row"><div><button id="q">QR Code se connect</button></div><div><input id="ph" placeholder="923001234567" inputmode="numeric"><button class="s" id="c">Pairing code lo</button></div></div>`,
+   $('#q').onclick=async()=>{await api('/wa/connect','POST',{});poll()},$('#c').onclick=async()=>{await api('/wa/connect','POST',{phone:val('ph')});poll()}};
+ const poll=()=>{clearInterval(timer);timer=setInterval(draw,2000);draw()};poll();
+}
+// ---------- Products ----------
+async function prod(){
+ const list=await api('/products');
+ $('#view').innerHTML=`<div class="card"><h2>Naya tool</h2><div class="row"><input id="pn" placeholder="Tool ka naam"><input id="pp" type="number" placeholder="Price (Rs)"><input id="pd" type="number" placeholder="Validity (din), 0 = unlimited"></div><input id="pdsc" placeholder="Description (optional)"><button id="pa">Add Tool</button></div>
+ ${list.map(p=>`<div class="card"><h2>#${p.id} ${esc(p.name)} <span class="mut">Rs ${p.price}${p.days?' / '+p.days+' din':''}</span></h2><p class="mut">Stock: <b class="${p.stock?'ok':'bad'}">${p.stock}</b> · Sold: ${p.sold}</p>
+ <textarea id="st${p.id}" rows="3" placeholder="Har line mein ek account:  username:password"></textarea><button class="sm" data-s="${p.id}">Add stock</button> <button class="r sm" data-d="${p.id}">Delete tool</button></div>`).join('')||'<p class="mut">Abhi koi tool nahi.</p>'}`;
+ $('#pa').onclick=async()=>{await api('/products','POST',{name:val('pn'),price:val('pp'),days:val('pd'),description:val('pdsc')});toast('Add ho gaya');prod()};
+ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const r=await api('/products/'+b.dataset.s+'/stock','POST',{text:val('st'+b.dataset.s)});toast(r.added+' accounts add hue');prod()});
+ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(confirm('Delete?')){await api('/products/'+b.dataset.d,'DELETE');prod()}});
+}
+// ---------- Orders ----------
+async function ord(){
+ const o=await api('/orders'),c={delivered:'ok',failed:'bad',rejected:'bad',review:'warn',paid:'warn',pending:'mut'};
+ $('#view').innerHTML=`<div class="card scroll"><table><tr><th>Order</th><th>Tool</th><th>Customer</th><th>Rs</th><th>Via</th><th>TID</th><th>Status</th><th></th></tr>
+ ${o.map(x=>`<tr><td>${esc(x.id)}<br><span class="mut">${fd(x.created)}</span></td><td>${esc(x.product)}</td><td>+${esc(x.customer)}</td><td>${x.amount}</td><td>${esc(x.provider)}</td><td>${esc(x.txn||'')}</td><td class="${c[x.status]||''}">${esc(x.status)}${x.note?'<br><span class="mut">'+esc(x.note)+'</span>':''}</td>
+ <td>${['pending','review','paid','failed'].includes(x.status)?`<button class="sm" data-a="${x.id}">Approve</button> <button class="r sm" data-r="${x.id}">Reject</button>`:''}</td></tr>`).join('')||'<tr><td colspan=8 class="mut">Koi order nahi</td></tr>'}</table></div>`;
+ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{if(confirm('Payment pakki hai? Account customer ko chala jayega.')){const r=await api('/orders/'+b.dataset.a+'/approve','POST');toast(r.result);ord()}});
+ document.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{await api('/orders/'+b.dataset.r+'/reject','POST');ord()});
+}
+// ---------- Payment gateway settings ----------
+async function payv(){
+ const g=await api('/gateway'),j=g.jazzcash;
+ $('#view').innerHTML=`<div class="card"><h2>JazzCash (live verification)</h2><p class="mut">JazzCash merchant account se Merchant ID, Password aur Integrity Salt milte hain. Customer link par pay karta hai, JazzCash signed response bhejta hai, signature verify hote hi account auto-deliver ho jata hai.</p>
+ <label><input type="checkbox" id="je" style="width:auto" ${j.enabled?'checked':''}> Enable</label>
+ <select id="jm"><option value="sandbox" ${j.mode!=='live'?'selected':''}>Sandbox (testing)</option><option value="live" ${j.mode==='live'?'selected':''}>Live</option></select>
+ <input id="jid" placeholder="Merchant ID" value="${esc(j.merchantId)}"><input id="jp" type="password" placeholder="${j.hasPassword?'Password (saved — naya likhne par badlega)':'Password'}"><input id="js" type="password" placeholder="${j.hasSalt?'Integrity Salt (saved — naya likhne par badlega)':'Integrity Salt'}">
+ <p class="mut">JazzCash portal mein Return URL aur IPN URL yeh set karein:<br><b>${esc(g.returnUrl||'PUBLIC_URL .env mein set karein')}</b><br><b>${esc(g.ipnUrl||'')}</b></p></div>
+ <div class="card"><h2>Manual payment (Easypaisa / JazzCash / SadaPay / NayaPay / Bank)</h2><p class="mut">Jo account number customer ko dikhana hai. Customer pay karke <b>.paid ORDER TID</b> likhta hai, aap ko WhatsApp aur Orders mein request aati hai, aap Approve karte hain.</p>
+ <textarea id="mn" rows="4" placeholder="Easypaisa: 03xx-xxxxxxx (Name)&#10;SadaPay: 03xx-xxxxxxx">${esc(g.manual)}</textarea></div><button id="sv">Save</button>`;
+ $('#sv').onclick=async()=>{await api('/gateway','POST',{jazzcash:{enabled:$('#je').checked,mode:val('jm'),merchantId:val('jid'),password:val('jp'),salt:val('js')},manual:val('mn')});toast('Save ho gaya');payv()};
+}
+// ---------- Super admin: rent panels ----------
+async function adm(){
+ const [a,pl]=await Promise.all([api('/super/admins'),api('/super/plans')]);
+ const opts=pl.map(p=>`<option value="${p.id}">${esc(p.name)} (${p.days} din)</option>`).join('')+'<option value="">Custom din...</option>';
+ $('#view').innerHTML=`<div class="card"><h2>Naya admin (panel rent par)</h2><div class="row"><input id="an" placeholder="Naam"><input id="au" placeholder="Username" autocapitalize="off"><input id="ap" placeholder="Password (6+)"></div>
+ <div class="row"><select id="apl">${opts}</select><input id="ad" type="number" placeholder="Custom din" style="display:none"></div><button id="ac">Create</button></div>
+ ${a.map(x=>`<div class="card"><h2>${esc(x.name)} <span class="mut">@${esc(x.username)}</span></h2>
+ <p class="mut">${x.running?`<span class="ok">Active</span> · ${left(x.expires_at)} din baqi (${fd(x.expires_at)})`:`<span class="bad">${x.active?'Expired '+fd(x.expires_at):'Suspended'}</span>`} · WhatsApp: ${esc(x.wa.state)}${x.wa.number?' +'+esc(x.wa.number):''} · Orders ${x.orders} · Revenue Rs ${x.revenue}</p>
+ <div class="row"><select id="ep${x.id}">${opts}</select><input id="ed${x.id}" type="number" placeholder="Custom din" style="display:none"><button class="sm" data-e="${x.id}">Extend</button></div>
+ <button class="s sm" data-t="${x.id}" data-v="${x.active?0:1}">${x.active?'Suspend':'Activate'}</button> <button class="s sm" data-p="${x.id}">Password reset</button> <button class="r sm" data-x="${x.id}">Delete</button></div>`).join('')||'<p class="mut">Abhi koi admin nahi.</p>'}`;
+ const tog=(s,d)=>{$(s).onchange=e=>$(d).style.display=e.target.value?'none':'block'};tog('#apl','#ad');a.forEach(x=>tog('#ep'+x.id,'#ed'+x.id));
+ const pd=(s,d)=>val(s)?{planId:+val(s)}:{days:val(d)};
+ $('#ac').onclick=async()=>{await api('/super/admins','POST',{name:val('an'),username:val('au'),password:val('ap'),...pd('apl','ad')});toast('Admin ban gaya');adm()};
+ document.querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{const i=b.dataset.e;await api(`/super/admins/${i}/extend`,'POST',pd('ep'+i,'ed'+i));toast('Subscription barh gayi');adm()});
+ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{await api(`/super/admins/${b.dataset.t}/set`,'POST',{active:+b.dataset.v});adm()});
+ document.querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>{const p=prompt('Naya password (6+)');if(p){await api(`/super/admins/${b.dataset.p}/set`,'POST',{password:p});toast('Password badal gaya')}});
+ document.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(confirm('Admin, uske products, orders sab delete ho jayenge. Pakka?')){await api('/super/admins/'+b.dataset.x,'DELETE');adm()}});
+}
+async function plan(){
+ const pl=await api('/super/plans');
+ $('#view').innerHTML=`<div class="card"><h2>Subscription plans</h2><table>${pl.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.days} din</td><td>Rs ${p.price}</td><td><button class="r sm" data-x="${p.id}">Delete</button></td></tr>`).join('')}</table></div>
+ <div class="card"><h2>Custom plan add karein</h2><div class="row"><input id="n" placeholder="Naam (e.g. 45 Days)"><input id="d" type="number" placeholder="Din"><input id="pr" type="number" placeholder="Price (reference)"></div><button id="a">Add Plan</button></div>`;
+ $('#a').onclick=async()=>{await api('/super/plans','POST',{name:val('n'),days:val('d'),price:val('pr')});plan()};
+ document.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{await api('/super/plans/'+b.dataset.x,'DELETE');plan()});
+}
+boot();
+</script></body></html>
