@@ -12,7 +12,7 @@ cp .env.example .env     # set PUBLIC_URL (your https address) and SUPER_PASS
 npm start                # panel: http://localhost:3000
 ```
 Login with `SUPER_USER` / `SUPER_PASS` (a random password is printed on first start if you leave it empty).
-Needs Node 18+. Install `ffmpeg` for video stickers (Dockerfile does it). Put the server behind HTTPS (Caddy / nginx / Cloudflare) — payment gateways and logins need it.
+Needs Node 20+. Install `ffmpeg` for video stickers (Dockerfile does it). Put the server behind HTTPS (Caddy / nginx / Cloudflare) — payment gateways and logins need it.
 
 ## Payments
 | Method | Verification |

@@ -16,4 +16,19 @@ app.use(express.urlencoded({ extended: false, limit: '50kb' }));   // JazzCash p
 app.use((req, res, next) => { res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
 app.use(express.static(path.join(__dirname, 'public')));
 web.mount(app);
-app.listen(config.PORT, () => { console.log(`Panel: http://localhost:${config.PORT}`); sessions.restoreAll(); });
+process.on('unhandledRejection', err => console.error('Unhandled rejection:', err));
+process.on('uncaughtException', err => console.error('Uncaught exception:', err));
+
+const server = app.listen(config.PORT, () => { console.log(`Panel: http://localhost:${config.PORT}`); sessions.restoreAll(); });
+
+function shutdown(sig) {
+  console.log(`\n${sig}: shutting down cleanly…`);
+  sessions.stopAll();
+  server.close(() => {
+    try { D.db.close(); } catch {}
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
