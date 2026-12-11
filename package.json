@@ -1,6 +1,6 @@
 {
   "name": "ikickpro",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "iKickPro - multi-user WhatsApp bot (QR / pairing code, no external API)",
   "main": "index.js",
   "scripts": {

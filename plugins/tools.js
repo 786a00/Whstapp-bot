@@ -3,7 +3,8 @@ const axios = require('axios');
 const QRCode = require('qrcode');
 const crypto = require('crypto');
 const sharp = require('sharp');
-const { Sticker } = require('wa-sticker-formatter');
+let StickerLib = null;
+try { StickerLib = require('wa-sticker-formatter').Sticker; } catch {}
 const tts = require('google-tts-api');
 const T = 'tools';
 
@@ -11,8 +12,13 @@ cmd({ name: 'sticker', alias: ['s'], category: T, desc: 'Photo/video se sticker 
   const md = await c.media(['imageMessage', 'videoMessage']);
   if (!md) return c.reply(`📸 Photo/video bhejein ya reply karein: ${c.prefix}sticker`);
   const [pack, author] = c.q.split('|').map(s => s.trim());
-  const st = new Sticker(md.buffer, { pack: pack || 'iKickPro', author: author || 'Bot', type: 'full', quality: 60 });
-  await c.sock.sendMessage(c.from, { sticker: await st.toBuffer() }, { quoted: c.m });
+  if (StickerLib) {
+    const st = new StickerLib(md.buffer, { pack: pack || 'iKickPro', author: author || 'Bot', type: 'full', quality: 60 });
+    return c.sock.sendMessage(c.from, { sticker: await st.toBuffer() }, { quoted: c.m });
+  }
+  if (md.type === 'videoMessage') return c.reply('⚠️ Video sticker ke liye server par wa-sticker-formatter / sharp build zaroori hai. Photo bhejein.');
+  const webp = await sharp(md.buffer).resize(512, 512, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).webp({ quality: 65 }).toBuffer();
+  await c.sock.sendMessage(c.from, { sticker: webp }, { quoted: c.m });
 }});
 cmd({ name: 'toimg', alias: ['photo'], category: T, desc: 'Sticker ko photo banao', run: async c => {
   const md = await c.media(['stickerMessage']);

@@ -37,7 +37,7 @@ cmd({ name: 'paid', category: ST, desc: 'Manual payment: .paid ORDER TID', run: 
   if (db.prepare("SELECT 1 FROM orders WHERE admin_id=? AND UPPER(txn)=UPPER(?) AND id!=?").get(c.admin.id, tid, o.id)) return c.reply('❌ Yeh TID pehle use ho chuki hai.');
   db.prepare("UPDATE orders SET txn=?, status='review' WHERE id=?").run(tid, o.id);
   await c.reply('🔎 Shukriya! Aap ki payment verify ho rahi hai, jaldi account mil jayega.');
-  const me = c.sock.user.id.split(':')[0] + '@s.whatsapp.net';
+  const me = c.sock.user.id.split(':')[0].split('@')[0] + '@s.whatsapp.net';
   await c.sock.sendMessage(me, { text: `💰 *Naya payment claim*\nOrder: ${o.id}\nTool: ${D.product(o.product_id).name}\nRs ${o.amount}\nTID: ${tid}\nCustomer: +${c.num(c.from)}\n\nApna account check karke:\n${c.prefix}approve ${o.id}\nYa: ${c.prefix}reject ${o.id}` });
 }});
 cmd({ name: 'myorders', category: ST, desc: 'Meray orders', run: c => {

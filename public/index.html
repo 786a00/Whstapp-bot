@@ -97,7 +97,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-
 <body>
 <div id="root"></div><div id="toasts"></div>
 <script>
-const P={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',receipt:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2 .8 3.5 2.6 3.5 5.7"/>',layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',logout:'<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/>',moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',plus:'<path d="M12 5v14M5 12h14"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',check:'<path d="m5 12 5 5L20 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4"/>',phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.01"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',wa:'<path d="M20 12a8 8 0 0 1-11.9 7L4 20l1.1-4A8 8 0 1 1 20 12z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 .8c-1-.5-2-1.500-2.500-2.500l.8-1-1-2z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'};
+const P={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',receipt:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2 .8 3.5 2.6 3.5 5.7"/>',layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',logout:'<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/>',moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',plus:'<path d="M12 5v14M5 12h14"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',check:'<path d="m5 12 5 5L20 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4"/>',phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.01"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',wa:'<path d="M20 12a8 8 0 0 1-11.9 7L4 20l1.1-4A8 8 0 1 1 20 12z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 .8c-1-.5-2-1.500-2.500-2.500l.8-1-1-2z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',cmd:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>'};
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=(n,s=18)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]||''}</svg>`;
@@ -144,13 +144,13 @@ function showLogin(){
 }
 
 /* ---------- shell ---------- */
-const NAV=[['home','Home','home'],['products','Tools','box'],['orders','Orders','receipt'],['payments','Payments','wallet']];
+const NAV=[['home','Home','home'],['products','Tools','box'],['orders','Orders','receipt'],['commands','Bot App','cmd'],['payments','Payments','wallet']];
 const SNAV=[['admins','Admins','users'],['plans','Plans','layers']];
 function navItems(){return me.role==='super'?[...NAV,...SNAV]:NAV}
 function shell(){
   const items=navItems(),link=i=>`<a data-r="${i[0]}" href="#/${i[0]}">${ic(i[2],20)}<span>${i[1]}</span></a>`;
   const dark=document.documentElement.dataset.theme==='dark';
-  $('#root').innerHTML=`<div class="app"><aside class="side"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>iKickPro</b><small>Rental Store</small></div></div>${items.map(link).join('')}<div class="sp"></div><a id="lo2">${ic('logout',20)}<span>Sign out</span></a></aside>
+  $('#root').innerHTML=`<div class="app"><aside class="side"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>iKickPro</b><small>v${esc(me.version||'2.1.0')}</small></div></div>${items.map(link).join('')}<div class="sp"></div><a id="lo2">${ic('logout',20)}<span>Sign out</span></a></aside>
   <div><header class="top"><div class="top-in"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>iKickPro</b><small>${esc(me.name)}</small></div></div>
   <span class="pill" id="wpill"><i class="dot"></i><span>WhatsApp</span></span><button class="iconbtn" id="th" aria-label="Toggle theme">${ic(dark?'sun':'moon')}</button><button class="iconbtn" id="lo" aria-label="Sign out">${ic('logout')}</button></div></header>
   <main id="main"></main></div><nav class="bnav">${items.map(link).join('')}</nav></div>`;
@@ -159,8 +159,8 @@ function shell(){
   const pill=async()=>{try{setPill(await api('/wa/status'))}catch{}};pill();timers.pill=setInterval(pill,10000);
   render();
 }
-function setPill(s){const p=$('#wpill');if(!p)return;const m={connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting']}[s.state]||['bad','Not linked'];p.className='pill '+m[0];p.lastChild.textContent='WhatsApp · '+m[1]}
-const views={home:vHome,products:vProducts,orders:vOrders,payments:vPayments,admins:vAdmins,plans:vPlans};
+function setPill(s){const p=$('#wpill');if(!p)return;const m={connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting'],replaced:['bad','Conflict'],expired:['bad','Expired'],loggedout:['bad','Logged out']}[s.state]||['bad','Not linked'];p.className='pill '+m[0];p.lastChild.textContent='WhatsApp · '+m[1]}
+const views={home:vHome,products:vProducts,orders:vOrders,commands:vCommands,payments:vPayments,admins:vAdmins,plans:vPlans};
 function render(){
   const r=(location.hash.replace('#/','')||'home'),ok=navItems().some(i=>i[0]===r)?r:'home';
   clearInterval(timers.wa);$$('[data-r]').forEach(a=>a.classList.toggle('on',a.dataset.r===ok));
@@ -179,7 +179,8 @@ function drawWA(s){
   if(s.state==='connected')h=`<div class="wa-ok"><div class="big">${ic('check',26)}</div><div><b style="font-size:17px">Connected</b><div class="mut">+${esc(s.number)}</div></div><button class="btn danger sm" id="wOff">Disconnect</button></div><p class="hint">Send <code>.menu</code> from any chat to see all commands, and <code>.store</code> to show your tools.</p>`;
   else if(s.state==='qr')h=`<div class="qrbox"><img alt="QR code" src="${esc(s.qr)}"></div>${STEPS(false)}<button class="btn sm" id="wCancel" style="margin-top:16px">Cancel</button>`;
   else if(s.state==='pairing'){const c=String(s.code||'');h=`<div class="codebox"><div class="mut" style="font-size:12px;font-weight:700;letter-spacing:.08em">YOUR PAIRING CODE</div><div class="c">${esc(c.slice(0,4)+'-'+c.slice(4))}</div><button class="btn sm" id="wCopy" style="margin-top:10px">${ic('copy',15)} Copy code</button></div>${STEPS(true)}<button class="btn sm" id="wCancel" style="margin-top:16px">Cancel</button>`}
-  else if(s.state==='connecting'||s.state==='closed')h=`<div class="wa-ok"><span class="spin"></span><div><b>${s.state==='closed'?'Reconnecting…':'Connecting…'}</b><div class="mut" style="font-size:13px">This usually takes a few seconds.</div></div><button class="btn sm" id="wCancel">Reset</button></div>`;
+  else if(s.state==='connecting'||s.state==='closed')h=`<div class="wa-ok"><span class="spin"></span><div><b>${s.state==='closed'?'Reconnecting…':'Connecting…'}</b><div class="mut" style="font-size:13px">${s.error?esc(s.error):'This usually takes a few seconds.'}</div></div>${s.registered?'<button class="btn danger sm" id="wOff">Disconnect</button>':'<button class="btn sm" id="wCancel">Cancel</button>'}</div>`;
+  else if(s.state==='replaced'||(s.registered&&s.state==='none'))h=`<div class="banner warn">${ic('alert')}<div><b>Connection paused.</b><br>${esc(s.error||'WhatsApp connection is paused.')}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="wRetry">Reconnect</button><button class="btn danger" id="wOff">Disconnect</button></div>`;
   else h=`<div class="seg"><button data-m="qr" class="${waMode==='qr'?'on':''}">${ic('qr',16)} QR Code</button><button data-m="code" class="${waMode==='code'?'on':''}">${ic('phone',16)} Pairing Code</button></div>`+
     (waMode==='code'?`<div class="chips">${COUNTRIES.map(c=>`<button class="chip ${c[0]===waPrefix?'on':''}" data-p="${c[0]}">${c[1]}</button>`).join('')}</div><div class="phone"><span>+${waPrefix}</span><input id="wph" inputmode="numeric" placeholder="3001234567" autocomplete="tel-national"></div>`:'')+
     `<button class="btn pri block" id="wGo">${waMode==='qr'?ic('qr',18)+' Get QR Code':ic('phone',18)+' Get Pairing Code'}</button>${s.error?`<p class="hint" style="color:var(--red)">${esc(s.error)}</p>`:''}`;
@@ -187,13 +188,14 @@ function drawWA(s){
   $$('[data-m]',el).forEach(b=>b.onclick=()=>{waMode=b.dataset.m;waKey='';drawWA(s)});
   $$('[data-p]',el).forEach(b=>b.onclick=()=>{const v=val('wph');waPrefix=b.dataset.p;waKey='';drawWA(s);if($('#wph'))$('#wph').value=v});
   const go=$('#wGo');if(go)go.onclick=()=>run(async()=>{let phone='';if(waMode==='code'){phone=fullNumber();if(phone.length<8)throw new Error('Enter your WhatsApp number');}go.disabled=true;try{await api('/wa/connect','POST',phone?{phone}:{})}catch(e){go.disabled=false;throw e}waKey='';waTick&&waTick()});
+  const rt=$('#wRetry');if(rt)rt.onclick=()=>run(async()=>{rt.disabled=true;try{await api('/wa/connect','POST',{})}catch(e){rt.disabled=false;throw e}waKey='';waTick&&waTick()});
   const off=$('#wOff');if(off)off.onclick=()=>run(async()=>{if(await confirmBox('The bot will stop answering until you link WhatsApp again.','Disconnect',true)){await api('/wa/logout','POST');waKey='';waTick&&waTick()}});
   const cn=$('#wCancel');if(cn)cn.onclick=()=>run(async()=>{await api('/wa/logout','POST');waKey='';waTick&&waTick()});
   const cp=$('#wCopy');if(cp)cp.onclick=()=>copyText(s.code);
 }
 function initWA(){
   clearInterval(timers.wa);waKey='';
-  waTick=async()=>{if(!$('#wa'))return clearInterval(timers.wa);let s;try{s=await api('/wa/status')}catch{return}setPill(s);const k=JSON.stringify([s.state,s.qr,s.code,s.number,s.error]);if(k!==waKey){waKey=k;drawWA(s)}};
+  waTick=async()=>{if(!$('#wa'))return clearInterval(timers.wa);let s;try{s=await api('/wa/status')}catch{return}setPill(s);const k=JSON.stringify([s.state,s.qr,s.code,s.number,s.error,s.registered]);if(k!==waKey){waKey=k;drawWA(s)}};
   waTick();timers.wa=setInterval(waTick,2500);
 }
 
@@ -266,7 +268,7 @@ async function vAdmins(){
   const [a,pl]=await Promise.all([api('/super/admins'),api('/super/plans')]);
   main(`<div class="pagehead"><h1>Admins</h1><button class="btn pri" id="na">${ic('plus',18)} New admin</button></div>
   ${a.length?`<div class="pgrid">${a.map(x=>{const d=daysLeft(x.expires_at),tone=!x.active?'bad':!x.running?'bad':d<=7?'warn':'ok';return `<div class="card"><div class="ch" style="margin-bottom:8px"><div><h2>${esc(x.name)}</h2><p class="sub">@${esc(x.username)}</p></div><span class="badge ${tone}">${!x.active?'Suspended':!x.running?'Expired':d+' days left'}</span></div>
-  <p class="mut" style="font-size:13px">${x.running?'Renews':'Ended'}: ${fd(x.expires_at)}<br>WhatsApp: ${esc(x.wa.state==='connected'?'+'+x.wa.number:x.wa.state)} · ${x.orders} orders · ${money(x.revenue)} sales</p>
+  <p class="mut" style="font-size:13px">${x.running?'Renews':'Ended'}: ${fd(x.expires_at)}<br>WhatsApp: ${esc(x.wa.state==='connected'?'+'+x.wa.number:x.wa.state==='closed'?'Reconnecting':x.wa.state)} · ${x.orders} orders · ${money(x.revenue)} sales</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri sm" data-e="${x.id}" data-n="${esc(x.name)}">Extend</button><button class="btn sm" data-t="${x.id}" data-v="${x.active?0:1}">${x.active?'Suspend':'Activate'}</button><button class="btn sm" data-p="${x.id}">Password</button><button class="btn danger sm" data-x="${x.id}" data-n="${esc(x.name)}">${ic('trash',15)}</button></div></div>`}).join('')}</div>`:`<div class="card">${empty('users','No admins yet','Create an admin and choose how long their panel is rented for.')}</div>`}`);
   $('#na').onclick=()=>{modal({title:'New admin',html:`<label class="field"><span>Name</span><input id="an"></label><div class="grid2"><label class="field"><span>Username</span><input id="au" autocapitalize="off"></label><label class="field"><span>Password</span><input id="ap" type="text" placeholder="min 6 characters"></label></div>${planBody(pl,'a')}`,
     actions:[{label:'Cancel'},{label:'Create admin',cls:'pri',fn:async()=>{await api('/super/admins','POST',{name:val('an'),username:val('au'),password:val('ap'),...planVal('a')});toast('Admin created');vAdmins()}}]});planBind('a')};
@@ -281,6 +283,51 @@ async function vPlans(){
   <div class="card"><h2 style="margin-bottom:12px">Add custom plan</h2><div class="grid3"><label class="field"><span>Name</span><input id="n" placeholder="e.g. 45 Days"></label><label class="field"><span>Days</span><input id="d" type="number" inputmode="numeric"></label><label class="field"><span>Price (Rs, optional)</span><input id="pr" type="number" inputmode="numeric"></label></div><button class="btn pri" id="a">${ic('plus',18)} Add plan</button></div>`);
   $('#a').onclick=()=>run(async()=>{await api('/super/plans','POST',{name:val('n'),days:val('d'),price:val('pr')});toast('Plan added');vPlans()});
   $$('[data-x]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('Admins already on this plan are not affected.','Delete plan',true)){await api('/super/plans/'+b.dataset.x,'DELETE');vPlans()}}));
+}
+let ccat='all',csearch='';
+async function vCommands(){
+  const d=await api('/bot/settings');
+  const REACTS=['✅','🐍','⚡','🔥','🤖','off'];
+  const cats=['all','store','group','shop','tools','owner','general'];
+  const dis=new Set(d.disabled||[]);
+  const drawList=()=>{
+    const q=csearch.trim().toLowerCase();
+    const list=d.commands.filter(c=>(ccat==='all'||c.category===ccat)&&(!q||c.name.includes(q)||(c.desc||'').toLowerCase().includes(q)));
+    $('#clist').innerHTML=list.map(c=>{
+      const on=!dis.has(c.name);
+      const badge=c.owner?'<span class="badge warn">Owner</span>':c.group?'<span class="badge blue">Group</span>':'<span class="badge">Public</span>';
+      return `<div class="row"><div class="l"><b><code>${esc(d.prefix+c.name)}</code> ${badge} <span class="badge">${esc(c.category)}</span></b><span class="mut" style="font-size:13px">${esc(c.desc||'No description')}${c.alias?.length?' · aliases: '+c.alias.map(a=>esc(d.prefix+a)).join(', '):''}</span></div><label class="sw"><input type="checkbox" data-cmd="${esc(c.name)}" ${on?'checked':''} ${c.core?'disabled':''}><span></span></label></div>`;
+    }).join('')||empty('cmd','No matching commands','Try another filter or search.');
+    $$('[data-cmd]').forEach(el=>el.onchange=()=>run(async()=>{
+      const n=el.dataset.cmd;
+      if(el.checked)dis.delete(n);else dis.add(n);
+      await api('/bot/settings','POST',{disabled:[...dis]});
+      toast((d.prefix+n)+(el.checked?' enabled':' disabled'));
+    }));
+  };
+  main(`<div class="pagehead"><h1>Bot App & Commands</h1><span class="badge ok">v${esc(me.version||'2.1.0')}</span></div>${subBanner()}
+  <div class="card"><div class="ch"><div><h2>Bot Behavior & Reaction</h2><p class="sub">Choose how the bot reacts before answering and how <code>${esc(d.prefix)}menu</code> looks.</p></div></div>
+  <div class="grid3"><label class="field"><span>Command Prefix</span><input id="bp" maxlength="3" value="${esc(d.prefix)}"></label>
+  <label class="field"><span>Bot Mode</span><select id="bm"><option value="public" ${d.mode!=='private'?'selected':''}>Public (everyone)</option><option value="private" ${d.mode==='private'?'selected':''}>Private (owner only)</option></select></label>
+  <label class="field"><span>Menu Style</span><select id="bms"><option value="app" ${d.menuStyle==='app'?'selected':''}>App Launcher (1-6)</option><option value="full" ${d.menuStyle==='full'?'selected':''}>Full List</option><option value="native" ${d.menuStyle==='native'?'selected':''}>Interactive List (Mobile)</option></select></label></div>
+  <div style="margin:6px 0 8px;font-size:12.5px;font-weight:650;color:var(--mut)">Reaction Emoji (sent before command reply)</div>
+  <div class="chips" id="rch">${REACTS.map(r=>`<button type="button" class="chip ${d.react===r?'on':''}" data-re="${esc(r)}">${r==='off'?'Off':r}</button>`).join('')}</div>
+  <label class="field"><span>Custom Reaction Emoji (or "off")</span><input id="bre" maxlength="8" value="${esc(d.react)}" placeholder="✅ or 🐍"></label>
+  <button class="btn pri" id="bsv">Save Bot Settings</button></div>
+  <div class="card"><div class="ch"><div><h2>Group Auto-Guard (24/7)</h2><p class="sub">Automatically deletes & kicks spammers in all groups where the bot is admin — even when you are offline.</p></div><label class="sw"><input type="checkbox" id="ge" ${d.guard?.enabled!==false?'checked':''}><span></span></label></div>
+  <div class="row" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0 12px"><div class="l"><b>Block Links & Channels</b><span class="mut" style="font-size:13px">Removes WhatsApp groups, WhatsApp channels, forwarded channel posts, Telegram & local URLs.</span></div><label class="sw"><input type="checkbox" id="gl" ${d.guard?.links!==false?'checked':''}><span></span></label></div>
+  <label class="field"><span>Blocked Spam Keywords (comma separated)</span><input id="gk" value="${esc((d.guard?.keywords||[]).join(', '))}" placeholder="imei, patch, plugin"></label>
+  <button class="btn pri" id="gsv">Save Auto-Guard</button></div>
+  <div class="card"><div class="ch"><div><h2>Command Manager (${d.commands.length})</h2><p class="sub">Enable or disable commands cleanly. Disabled commands are hidden from <code>${esc(d.prefix)}menu</code>.</p></div></div>
+  <input class="inp" id="cs" placeholder="Search commands (e.g. kickall, store, sticker)…" value="${esc(csearch)}" style="margin-bottom:12px">
+  <div class="chips">${cats.map(c=>`<button type="button" class="chip ${ccat===c?'on':''}" data-cat="${c}">${c==='all'?'All':c[0].toUpperCase()+c.slice(1)}</button>`).join('')}</div>
+  <div class="list" id="clist"></div></div>`);
+  $$('[data-re]').forEach(b=>b.onclick=()=>{const v=b.dataset.re;$('#bre').value=v;$$('[data-re]').forEach(x=>x.classList.toggle('on',x===b))});
+  $('#bsv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{prefix:val('bp'),mode:val('bm'),menuStyle:val('bms'),react:val('bre')});toast('Bot settings saved');vCommands()});
+  $('#gsv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{guard:{enabled:$('#ge').checked,links:$('#gl').checked,keywords:val('gk').split(',').map(s=>s.trim()).filter(Boolean)}});toast('Auto-Guard updated');vCommands()});
+  $$('[data-cat]').forEach(b=>b.onclick=()=>{ccat=b.dataset.cat;$$('[data-cat]').forEach(x=>x.classList.toggle('on',x===b));drawList()});
+  $('#cs').oninput=e=>{csearch=e.target.value;drawList()};
+  drawList();
 }
 boot();
 </script>
