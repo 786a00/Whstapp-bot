@@ -1,0 +1,265 @@
+const config = require('../config');
+const store = require('./store');
+const D = require('./db');
+const { find } = require('./commands');
+
+const num = j => (j || '').split('@')[0].split(':')[0];
+const metaCache = new Map();
+const clearGroupMeta = jid => metaCache.delete(jid);
+
+function unwrap(msg) {
+  let x = msg;
+  for (let i = 0; i < 5; i++) {
+    const n = x?.ephemeralMessage?.message || x?.viewOnceMessage?.message || x?.viewOnceMessageV2?.message ||
+      x?.viewOnceMessageV2Extension?.message || x?.deviceSentMessage?.message ||
+      x?.documentWithCaptionMessage?.message || x?.editedMessage?.message?.protocolMessage?.editedMessage;
+    if (!n) break; x = n;
+  }
+  return x || {};
+}
+
+function getText(x, m, B) {
+  try {
+    const ir = B?.getInteractiveResponse?.(m);
+    if (ir?.id) return ir.id;
+  } catch {}
+  return x.conversation || x.extendedTextMessage?.text || x.imageMessage?.caption ||
+    x.videoMessage?.caption || x.documentMessage?.caption ||
+    x.buttonsResponseMessage?.selectedButtonId ||
+    x.listResponseMessage?.singleSelectReply?.selectedRowId || '';
+}
+
+function extractContextInfo(x) {
+  return Object.values(x).find(v => v && typeof v === 'object' && v.contextInfo)?.contextInfo || {};
+}
+
+function extractModerationText(x, text) {
+  const parts = [
+    text,
+    x.extendedTextMessage?.matchedText,
+    x.extendedTextMessage?.canonicalUrl,
+    x.extendedTextMessage?.title,
+    x.extendedTextMessage?.description,
+    x.documentMessage?.fileName,
+    x.pollCreationMessage?.name,
+    x.pollCreationMessageV3?.name,
+    x.contactMessage?.displayName,
+    x.contactMessage?.vcard,
+  ];
+  return parts.filter(Boolean).join(' ').trim();
+}
+
+const URL_RE = /(?:https?:\/\/|www\.)\S+/i;
+const INVITE_RE = /(?:chat\.whatsapp\.com|whatsapp\.com\/channel|wa\.me|t\.me|telegram\.me|telegram\.dog|discord\.gg|discord\.com\/invite|bit\.ly|tinyurl\.com|shorturl\.at|cutt\.ly|rb\.gy)\/\S*/i;
+const DOMAIN_RE = /(?<![@\w.])(?:[a-z0-9-]{2,}\.)+(?:com|net|org|pk|in|io|me|gg|co|xyz|top|shop|store|site|info|cc|tv|ly|tk|online|club|app|dev|live|pro)(?:\/\S*)?(?![\w.])/i;
+
+function hasBlockedLink(modText, ci) {
+  if (ci?.forwardedNewsletterMessageInfo) return true;
+  if (!modText) return false;
+  const noEmails = modText.replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, ' ');
+  return URL_RE.test(noEmails) || INVITE_RE.test(noEmails) || DOMAIN_RE.test(noEmails);
+}
+
+function escRegex(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasBlockedKeyword(modText, keywords) {
+  if (!modText || !keywords?.length) return null;
+  for (const raw of keywords) {
+    const kw = String(raw || '').trim().toLowerCase();
+    if (!kw) continue;
+    if (kw === 'imei') {
+      if (/\bi\.?m\.?e\.?i(?:s)?\b/i.test(modText)) return kw;
+    } else if (kw === 'patch') {
+      if (/\bpatch(?:ed|ing|es)?\b/i.test(modText)) return kw;
+    } else if (kw === 'plugin' || kw === 'plug-in') {
+      if (/\bplug[-\s]?in(?:s)?\b/i.test(modText)) return kw;
+    } else {
+      const re = new RegExp('(?:^|[^\\p{L}\\p{N}])' + escRegex(kw) + '(?:$|[^\\p{L}\\p{N}])', 'iu');
+      if (re.test(modText)) return kw;
+    }
+  }
+  return null;
+}
+
+async function groupMeta(sock, jid) {
+  const now = Date.now();
+  if (metaCache.size > 500) {
+    for (const [k, v] of metaCache) if (now - v.t >= 60000) metaCache.delete(k);
+  }
+  const c = metaCache.get(jid);
+  if (c && now - c.t < 60000) return c.m;
+  const m = await sock.groupMetadata(jid);
+  metaCache.set(jid, { t: now, m });
+  return m;
+}
+
+async function handleMessage(session, m, B) {
+  const { sock, id } = session;
+  if (!sock || !m.message || !m.key?.remoteJid || m.key.remoteJid === 'status@broadcast') return;
+  if (session.sent.has(m.key.id)) return;                 // ignore the bot's own replies
+  const x = unwrap(m.message);
+  const text = getText(x, m, B).trim();
+  const from = m.key.remoteJid;
+  const isGroup = from.endsWith('@g.us');
+  const own = sock.user?.id;
+  const sender = m.key.fromMe ? own : (isGroup ? (m.key.participant || m.participant) : from);
+  const senderAlt = m.key.fromMe ? own : (isGroup ? (m.key.participantAlt || sender) : (m.key.remoteJidAlt || from));
+  const settings = store.load(id);
+
+  // Subscription gate: the bot only works while its admin's rental is active.
+  const admin = D.adminBySession(id);
+  if (!admin || !D.isActive(admin)) {
+    if (text.startsWith(settings.prefix) && !m.key.fromMe && Date.now() - (session.cool.get('exp' + from) || 0) > 3600e3) {
+      session.cool.set('exp' + from, Date.now());
+      await sock.sendMessage(from, { text: '⚠️ Is bot ki subscription khatam ho chuki hai. Owner se rabta karein.' }, { quoted: m }).catch(() => {});
+    }
+    return;
+  }
+
+  const isOwner = !!m.key.fromMe || num(sender) === num(own) || num(sender) === num(sock.user?.lid) ||
+    num(senderAlt) === num(own) || config.OWNER_NUMBERS.includes(num(sender)) || config.OWNER_NUMBERS.includes(num(senderAlt));
+  const reply = (t, extra = {}) => sock.sendMessage(from, { text: t, ...extra }, { quoted: m }).catch(e => {
+    console.error(`[${id}] sendMessage failed:`, e?.message || e);
+    return null;
+  });
+  const react = e => sock.sendMessage(from, { react: { text: e, key: m.key } }).catch(() => null);
+  const ci = extractContextInfo(x);
+
+  // ----- Global Group Auto-Guard (links + WhatsApp/Telegram/channels + IMEI/patch/plugin spam) -----
+  if (isGroup && !m.key.fromMe && !isOwner) {
+    const guard = settings.guard || {};
+    const exempt = !!guard.exempt?.[from] || settings.antilink?.[from] === false;
+    const blockLinks = (guard.enabled !== false && !exempt && guard.links !== false) || settings.antilink?.[from] === true;
+    const blockKeywords = guard.enabled !== false && !exempt && Array.isArray(guard.keywords) && guard.keywords.length > 0;
+    if (blockLinks || blockKeywords) {
+      const modText = extractModerationText(x, text);
+      const linkHit = blockLinks && hasBlockedLink(modText, ci);
+      const kwHit = !linkHit && blockKeywords ? hasBlockedKeyword(modText, guard.keywords) : null;
+      if (linkHit || kwHit) {
+        try {
+          const meta = await groupMeta(sock, from);
+          const admins = meta.participants.filter(p => p.admin).flatMap(p => [p.id, p.phoneNumber, p.lid]).filter(Boolean).map(num);
+          const botAdmin = admins.includes(num(own)) || admins.includes(num(sock.user?.lid));
+          const senderAdmin = admins.includes(num(sender)) || admins.includes(num(senderAlt));
+          if (botAdmin && !senderAdmin) {
+            await sock.sendMessage(from, { delete: m.key }).catch(() => {});
+            await sock.groupParticipantsUpdate(from, [sender], 'remove').catch(() => {});
+            return;
+          }
+        } catch {}
+      }
+    }
+  }
+
+  // ----- auto reply (private chats, keyword match) -----
+  if (!isGroup && !m.key.fromMe && settings.autoreply.on && text && !text.startsWith(settings.prefix)) {
+    const low = text.toLowerCase();
+    const rule = settings.autoreply.rules.find(r => low.includes(r.k));
+    if (rule) {
+      const key = from + rule.k, last = session.cool.get(key) || 0;
+      if (Date.now() - last > 30000) { session.cool.set(key, Date.now()); return reply(rule.v); }
+    }
+  }
+
+  // ----- command parsing (including .menu quick number reply 0-6) -----
+  const prefix = settings.prefix;
+  let name = '', args = [];
+  if (text.startsWith(prefix)) {
+    [name, ...args] = text.slice(prefix.length).trim().split(/\s+/);
+  } else if (/^[0-6]$/.test(text)) {
+    const menuKey = from + ':' + num(sender);
+    const ts = session.menuCtx?.get(menuKey);
+    if (ts && Date.now() - ts < 120000) {
+      name = 'menu';
+      args = [text];
+    } else return;
+  } else return;
+
+  const c = find((name || '').toLowerCase());
+  if (!c) return;
+  if (settings.mode === 'private' && !isOwner) return;
+  if (Array.isArray(settings.disabled) && settings.disabled.includes(c.name)) {
+    if (isOwner) return reply(`⛔ *${prefix}${c.name}* disabled hai. On karne ke liye: ${prefix}cmd on ${c.name}`);
+    return;
+  }
+
+  let _gm;
+  const ctx = {
+    sock, B, m, from, sender, senderAlt, admin, isGroup, isOwner, text, args, q: args.join(' '), prefix, settings, session,
+    reply, save: () => store.save(id), num, react,
+    clearGroupMeta: () => clearGroupMeta(from),
+    markMenuOpen: () => {
+      if (!session.menuCtx) session.menuCtx = new Map();
+      if (session.menuCtx.size > 500) {
+        const cut = Date.now() - 120000;
+        for (const [k, v] of session.menuCtx) if (v < cut) session.menuCtx.delete(k);
+      }
+      session.menuCtx.set(from + ':' + num(sender), Date.now());
+    },
+    mentioned: ci.mentionedJid || [],
+    quotedSender: ci.participant,
+    // target user: @mention > replied message > number in args
+    target() {
+      if (ci.mentionedJid?.length) return ci.mentionedJid[0];
+      if (ci.participant) return ci.participant;
+      const n = (args[0] || '').replace(/\D/g, '');
+      return n.length > 6 ? n + '@s.whatsapp.net' : null;
+    },
+    async meta() { return _gm ||= await groupMeta(sock, from); },
+    async media(types = ['imageMessage', 'videoMessage', 'stickerMessage']) {
+      let msg = null, key = m.key;
+      for (const t of types) if (x[t]) { msg = m.message; break; }
+      if (!msg && ci.quotedMessage) {
+        const qm = unwrap(ci.quotedMessage);
+        if (types.some(t => qm[t])) { msg = ci.quotedMessage; key = { remoteJid: from, id: ci.stanzaId, participant: ci.participant }; }
+      }
+      if (!msg) return null;
+      const inner = unwrap(msg);
+      const type = types.find(t => inner[t]);
+      const buffer = await B.downloadMediaMessage({ key, message: msg }, 'buffer', {},
+        { logger: session.logger, reuploadRequest: sock.updateMediaMessage });
+      return { buffer, type, mime: inner[type].mimetype };
+    },
+  };
+
+  try {
+    if (c.owner && !isOwner) return reply('⛔ Yeh command sirf owner ke liye hai.');
+    if (c.group && !isGroup) return reply('👥 Yeh command sirf group mein chalta hai.');
+    if (c.admin || c.botAdmin) {
+      const meta = await ctx.meta();
+      const admins = meta.participants.filter(p => p.admin).flatMap(p => [p.id, p.phoneNumber, p.lid]).filter(Boolean).map(num);
+      if (c.admin && !isOwner && !admins.includes(num(sender)) && !admins.includes(num(senderAlt))) return reply('⛔ Sirf group admin yeh use kar sakta hai.');
+      if (c.botAdmin && !admins.includes(num(own)) && !admins.includes(num(sock.user?.lid)))
+        return reply('🤖 Pehle mujhe (is number ko) group admin banayein.');
+    }
+    const reactEmoji = settings.react === undefined ? '✅' : settings.react;
+    if (reactEmoji && reactEmoji !== 'off') await react(reactEmoji);
+    await c.run(ctx);
+  } catch (e) {
+    console.error(`[${id}] ${name}:`, e);
+    await react('❌');
+    await reply('❌ Error: ' + (e.message || e)).catch(() => {});
+  }
+}
+
+async function handleGroupUpdate(session, ev) {
+  const { sock, id } = session;
+  const settings = store.load(id);
+  if (!settings.welcome[ev.id]) return;
+  if (!['add', 'remove'].includes(ev.action)) return;
+  const meta = await groupMeta(sock, ev.id).catch(() => null);
+  for (const p of ev.participants) {
+    const jid = typeof p === 'string' ? p : p.id;
+    const t = ev.action === 'add'
+      ? `👋 Welcome @${num(jid)} to *${meta?.subject || 'the group'}*!`
+      : `😢 @${num(jid)} left the group.`;
+    sock.sendMessage(ev.id, { text: t, mentions: [jid] }).catch(() => {});
+  }
+}
+
+module.exports = {
+  handleMessage, handleGroupUpdate, num, clearGroupMeta,
+  hasBlockedLink, hasBlockedKeyword, extractModerationText,
+};
