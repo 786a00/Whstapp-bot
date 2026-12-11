@@ -1,4 +1,5 @@
 const { cmd } = require('../lib/commands');
+const { publishRules } = require('../lib/rules');
 const G = 'group';
 
 cmd({ name: 'tagall', alias: ['everyone'], category: G, group: true, admin: true, desc: 'Sab ko mention', run: async c => {
@@ -162,3 +163,95 @@ cmd({ name: 'welcome', category: G, group: true, admin: true, desc: '👋 Welcom
 }});
 
 cmd({ name: 'leave', category: G, group: true, owner: true, desc: 'Bot group chhode', run: async c => { await c.reply('👋 Bye!'); await c.sock.groupLeave(c.from); } });
+
+cmd({ name: 'automention', alias: ['mention'], category: G, owner: true, desc: 'Group posts par owner ko auto-mention karein', run: c => {
+  const mn = c.settings.mention;
+  const sub = (c.args[0] || '').toLowerCase();
+  const rest = c.args.slice(1).join(' ').trim();
+  if (sub === 'on' || sub === 'off') {
+    mn.enabled = sub === 'on'; c.save();
+    return c.reply(`🔔 Auto-Mention: *${sub.toUpperCase()}*`);
+  }
+  if (sub === 'number') {
+    const n = rest.replace(/\D/g, '');
+    if (n && n.length < 8) return c.reply('❌ Sahi number likhein country code ke sath, e.g. 923001234567');
+    mn.number = n; c.save();
+    return c.reply(`📞 Mention number set to: *${n ? '+' + n : 'Bot own number'}*`);
+  }
+  if (sub === 'mode' && ['all', 'media', 'keywords'].includes(rest.toLowerCase())) {
+    mn.mode = rest.toLowerCase(); c.save();
+    return c.reply(`🎯 Auto-Mention mode: *${mn.mode}*`);
+  }
+  if (sub === 'cooldown') {
+    const sec = Math.max(0, Math.min(3600, Math.floor(+rest) || 0));
+    mn.cooldownSec = sec; c.save();
+    return c.reply(`⏱ Auto-Mention cooldown: *${sec}s*`);
+  }
+  if (sub === 'text' && rest) {
+    mn.text = rest.slice(0, 120); c.save();
+    return c.reply(`💬 Mention prefix set to: *${mn.text}*`);
+  }
+  if (sub === 'keywords') {
+    mn.keywords = rest.split(',').map(s => s.trim().toLowerCase()).filter(Boolean); c.save();
+    return c.reply(`🏷 Mention keywords: ${mn.keywords.length ? mn.keywords.join(', ') : 'none'}`);
+  }
+  c.reply(
+    `🔔 *Auto-Mention Settings*\n` +
+    `Status: *${mn.enabled ? 'ON' : 'OFF'}*\n` +
+    `Target: *${mn.number ? '+' + mn.number : 'Connected Bot Number'}*\n` +
+    `Mode: *${mn.mode}* | Cooldown: *${mn.cooldownSec}s*\n` +
+    `Text: ${mn.text}\n\n` +
+    `Commands:\n` +
+    `• ${c.prefix}automention on | off\n` +
+    `• ${c.prefix}automention number 923001234567\n` +
+    `• ${c.prefix}automention mode all | media | keywords\n` +
+    `• ${c.prefix}automention cooldown 30\n` +
+    `• ${c.prefix}automention text 📢 New post —`
+  );
+}});
+
+cmd({ name: 'rules', alias: ['postrules'], category: G, desc: 'Group/Channel illegal-activity rules notice bhejo', run: async c => {
+  const arg = (c.args[0] || '').toLowerCase();
+  if (arg === 'all') {
+    if (!c.isOwner) return c.reply('⛔ Sirf owner sab groups mein broadcast kar sakta hai.');
+    const r = await publishRules({ sock: c.sock, rules: c.settings.rules, target: 'all_groups' });
+    return c.reply(`✅ Rules notice *${r.sentCount}* admin groups mein bhej diya gaya.`);
+  }
+  if (c.isGroup) {
+    await c.sock.sendMessage(c.from, { text: c.settings.rules.text });
+    return;
+  }
+  await c.reply(c.settings.rules.text);
+}});
+
+cmd({ name: 'setrules', category: G, owner: true, desc: 'Group/Channel rules notice text update karo', run: c => {
+  const body = c.text.slice(c.prefix.length + 8).trim();
+  if (!body) return c.reply(`Misal:\n${c.prefix}setrules ⚠️ Illegal activity aur unauthorized links ki ijazat nahi hai...`);
+  c.settings.rules.text = body.slice(0, 1500);
+  c.save();
+  c.reply('✅ Rules notice update ho gaya.');
+}});
+
+cmd({ name: 'postupdate', alias: ['postchannel'], category: G, owner: true, desc: 'Group ya Channel mein update + rules post karo', run: async c => {
+  const body = c.text.replace(new RegExp('^' + c.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:postupdate|postchannel)\\s*', 'i'), '').trim();
+  if (!body) {
+    return c.reply(
+      `Misal (Group mein):\n${c.prefix}postupdate Naya server update aa gaya hai!\n\n` +
+      `Misal (Channel par):\n${c.prefix}postchannel https://whatsapp.com/channel/... | Naya update aa gaya hai!`
+    );
+  }
+  if (body.includes('|') || c.text.toLowerCase().startsWith(c.prefix + 'postchannel')) {
+    let ch = c.settings.rules.channelJid, updateText = body;
+    if (body.includes('|')) {
+      const idx = body.indexOf('|');
+      ch = body.slice(0, idx).trim();
+      updateText = body.slice(idx + 1).trim();
+    }
+    const res = await publishRules({ sock: c.sock, rules: c.settings.rules, target: 'channel', channelInput: ch, updateText, includeRule: true });
+    c.settings.rules.channelJid = res.targetJid;
+    c.save();
+    return c.reply(`✅ Update + Rules WhatsApp Channel par post ho gaya!`);
+  }
+  if (!c.isGroup) return c.reply(`Channel link dein ya command kisi group mein chalayein.\nMisal: ${c.prefix}postchannel https://whatsapp.com/channel/... | Update`);
+  await publishRules({ sock: c.sock, rules: c.settings.rules, target: 'group', currentGroupJid: c.from, updateText: body, includeRule: true });
+}});

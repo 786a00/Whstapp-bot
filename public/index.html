@@ -318,6 +318,20 @@ async function vCommands(){
   <div class="row" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0 12px"><div class="l"><b>Block Links & Channels</b><span class="mut" style="font-size:13px">Removes WhatsApp groups, WhatsApp channels, forwarded channel posts, Telegram & local URLs.</span></div><label class="sw"><input type="checkbox" id="gl" ${d.guard?.links!==false?'checked':''}><span></span></label></div>
   <label class="field"><span>Blocked Spam Keywords (comma separated)</span><input id="gk" value="${esc((d.guard?.keywords||[]).join(', '))}" placeholder="imei, patch, plugin"></label>
   <button class="btn pri" id="gsv">Save Auto-Guard</button></div>
+  <div class="card"><div class="ch"><div><h2>Auto-Mention Owner on Posts</h2><p class="sub">Whenever someone posts in your groups, the bot automatically replies and <code>@mentions</code> your number.</p></div><label class="sw"><input type="checkbox" id="me2" ${d.mention?.enabled?'checked':''}><span></span></label></div>
+  <div class="grid3"><label class="field"><span>Number to Mention (with code)</span><input id="mn2" inputmode="numeric" value="${esc(d.mention?.number||'')}" placeholder="Blank = connected bot number"></label>
+  <label class="field"><span>Trigger Mode</span><select id="mm2"><option value="all" ${d.mention?.mode==='all'?'selected':''}>All group posts</option><option value="media" ${d.mention?.mode==='media'?'selected':''}>Media & longer posts</option><option value="keywords" ${d.mention?.mode==='keywords'?'selected':''}>Specific keywords</option></select></label>
+  <label class="field"><span>Cooldown (seconds)</span><input id="mc2" type="number" min="0" max="3600" value="${esc(d.mention?.cooldownSec??30)}"></label></div>
+  <div class="grid2"><label class="field"><span>Mention Message Prefix</span><input id="mt2" maxlength="120" value="${esc(d.mention?.text||'📢 New post —')}"></label>
+  <label class="field"><span>Trigger Keywords (for keyword mode)</span><input id="mk2" value="${esc((d.mention?.keywords||[]).join(', '))}" placeholder="order, urgent, price"></label></div>
+  <button class="btn pri" id="msv">Save Auto-Mention</button></div>
+  <div class="card"><div class="ch"><div><h2>Rules Notice & Channel / Group Publisher</h2><p class="sub">Copy this illegal-activity warning rule or auto-attach it below any update you post to your WhatsApp Channel or Groups.</p></div><button class="btn sm" id="rcp">${ic('copy',14)} Copy Rule</button></div>
+  <div class="row" style="display:flex;justify-content:space-between;align-items:center;padding:4px 0 12px"><div class="l"><b>Warn Group When Auto-Guard Removes Spammer</b><span class="mut" style="font-size:13px">Posts a short removal warning citing group rules after kicking a violator.</span></div><label class="sw"><input type="checkbox" id="rng" ${d.rules?.notifyOnGuard!==false?'checked':''}><span></span></label></div>
+  <label class="field"><span>Rules Notice Text</span><textarea id="rtx" rows="4" style="font-family:inherit">${esc(d.rules?.text||'')}</textarea></label>
+  <div class="grid2"><label class="field"><span>WhatsApp Channel Link or @newsletter JID</span><input id="rch2" value="${esc(d.rules?.channelJid||'')}" placeholder="https://whatsapp.com/channel/..."></label>
+  <label class="field"><span>Publish Target</span><select id="rtg"><option value="all_groups">All Admin Groups</option><option value="channel">WhatsApp Channel</option></select></label></div>
+  <label class="field"><span>Update Message (optional — rule will be pasted underneath automatically)</span><textarea id="rup" rows="3" style="font-family:inherit" placeholder="Write your update here, or leave blank to post only the rule notice…"></textarea></label>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="rsv">Save Rule Settings</button><button class="btn pri" id="rpub">Post Update + Rule Now</button></div></div>
   <div class="card"><div class="ch"><div><h2>Command Manager (${d.commands.length})</h2><p class="sub">Enable or disable commands cleanly. Disabled commands are hidden from <code>${esc(d.prefix)}menu</code>.</p></div></div>
   <input class="inp" id="cs" placeholder="Search commands (e.g. kickall, store, sticker)…" value="${esc(csearch)}" style="margin-bottom:12px">
   <div class="chips">${cats.map(c=>`<button type="button" class="chip ${ccat===c?'on':''}" data-cat="${c}">${c==='all'?'All':c[0].toUpperCase()+c.slice(1)}</button>`).join('')}</div>
@@ -325,6 +339,10 @@ async function vCommands(){
   $$('[data-re]').forEach(b=>b.onclick=()=>{const v=b.dataset.re;$('#bre').value=v;$$('[data-re]').forEach(x=>x.classList.toggle('on',x===b))});
   $('#bsv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{prefix:val('bp'),mode:val('bm'),menuStyle:val('bms'),react:val('bre')});toast('Bot settings saved');vCommands()});
   $('#gsv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{guard:{enabled:$('#ge').checked,links:$('#gl').checked,keywords:val('gk').split(',').map(s=>s.trim()).filter(Boolean)}});toast('Auto-Guard updated');vCommands()});
+  $('#msv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{mention:{enabled:$('#me2').checked,number:val('mn2'),mode:val('mm2'),cooldownSec:val('mc2'),text:val('mt2'),keywords:val('mk2').split(',').map(s=>s.trim()).filter(Boolean)}});toast('Auto-Mention saved');vCommands()});
+  $('#rcp').onclick=()=>copyText(val('rtx'));
+  $('#rsv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{rules:{text:val('rtx'),channelJid:val('rch2'),notifyOnGuard:$('#rng').checked}});toast('Rules saved');vCommands()});
+  $('#rpub').onclick=()=>run(async()=>{await api('/bot/settings','POST',{rules:{text:val('rtx'),channelJid:val('rch2'),notifyOnGuard:$('#rng').checked}});const r=await api('/bot/post-rule','POST',{target:val('rtg'),channelLinkOrJid:val('rch2'),updateText:val('rup'),includeRule:true});toast('Posted to '+r.sentCount+' destination(s)')});
   $$('[data-cat]').forEach(b=>b.onclick=()=>{ccat=b.dataset.cat;$$('[data-cat]').forEach(x=>x.classList.toggle('on',x===b));drawList()});
   $('#cs').oninput=e=>{csearch=e.target.value;drawList()};
   drawList();
