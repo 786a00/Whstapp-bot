@@ -94,7 +94,7 @@ cmd({ name: 'groupinfo', alias: ['ginfo'], category: G, group: true, desc: 'Grou
   c.reply(`*${m.subject}*\n👥 Members: ${m.participants.length}\n👮 Admins: ${m.participants.filter(p => p.admin).length}\n📝 ${m.desc || '-'}`);
 }});
 
-cmd({ name: 'antilink', category: G, group: true, admin: true, desc: 'Group link auto-remove on/off', run: async c => {
+cmd({ name: 'antilink', category: G, group: true, admin: true, desc: 'WhatsApp group/channel link auto-remove on/off', run: async c => {
   const v = (c.args[0] || '').toLowerCase();
   if (!['on', 'off'].includes(v)) {
     const active = (c.settings.guard?.enabled !== false && !c.settings.guard?.exempt?.[c.from] && c.settings.guard?.links !== false) || c.settings.antilink[c.from] === true;
@@ -105,10 +105,10 @@ cmd({ name: 'antilink', category: G, group: true, admin: true, desc: 'Group link
   if (v === 'on') delete c.settings.guard.exempt[c.from];
   else c.settings.guard.exempt[c.from] = true;
   c.save();
-  c.reply(`🔗 Anti-link: *${v.toUpperCase()}*`);
+  c.reply(`🔗 WhatsApp Group/Channel Anti-link: *${v.toUpperCase()}*`);
 }});
 
-cmd({ name: 'guard', alias: ['autoguard', 'antispam'], category: G, owner: true, desc: 'Auto-remove links, channels, IMEI/patch/plugin spam', run: async c => {
+cmd({ name: 'guard', alias: ['autoguard', 'antispam'], category: G, owner: true, desc: 'Auto-remove WA group/channel links & IMEI/patch/plugin spam', run: async c => {
   const g = c.settings.guard;
   const sub = (c.args[0] || '').toLowerCase();
   const arg2 = (c.args[1] || '').toLowerCase();
@@ -128,7 +128,7 @@ cmd({ name: 'guard', alias: ['autoguard', 'antispam'], category: G, owner: true,
   }
   if (sub === 'links' && ['on', 'off'].includes(arg2)) {
     g.links = arg2 === 'on'; c.save();
-    return c.reply(`🔗 Link / Channel blocking: *${arg2.toUpperCase()}*`);
+    return c.reply(`🔗 WA Group/Channel link blocking: *${arg2.toUpperCase()}*`);
   }
   if (sub === 'add' && rest) {
     if (!g.keywords.includes(rest)) g.keywords.push(rest);
@@ -144,15 +144,105 @@ cmd({ name: 'guard', alias: ['autoguard', 'antispam'], category: G, owner: true,
   c.reply(
     `🛡️ *Auto-Guard Status*\n` +
     `Global: *${g.enabled !== false ? 'ON' : 'OFF'}*${c.isGroup ? ` | This group: *${groupOn ? 'ON' : 'OFF'}*` : ''}\n` +
-    `Links/Channels: *${g.links !== false ? 'ON' : 'OFF'}*\n` +
-    `Keywords: ${g.keywords.length ? g.keywords.map(k => `\`${k}\``).join(', ') : 'none'}\n\n` +
+    `WA Group/Channel Links: *${g.links !== false ? 'ON' : 'OFF'}* _(normal websites allowed)_\n` +
+    `Bad-Word Mute: *${c.settings.badWords?.enabled !== false ? 'ON' : 'OFF'}*\n` +
+    `Spam Keywords: ${g.keywords.length ? g.keywords.map(k => `\`${k}\``).join(', ') : 'none'}\n\n` +
     `Commands:\n` +
     `• ${c.prefix}guard on | off _(is group ke liye)_\n` +
     `• ${c.prefix}guard global on | off\n` +
     `• ${c.prefix}guard links on | off\n` +
-    `• ${c.prefix}guard add <word>\n` +
-    `• ${c.prefix}guard del <word>`
+    `• ${c.prefix}guard add <word> | del <word>\n` +
+    `• ${c.prefix}badword on | off | add <word> | del <word>`
   );
+}});
+
+cmd({ name: 'badword', alias: ['badwords', 'profanity'], category: G, owner: true, desc: 'Gaali-galoch par auto-mute settings', run: c => {
+  const bw = c.settings.badWords;
+  const sub = (c.args[0] || '').toLowerCase();
+  const rest = c.args.slice(1).join(' ').trim().toLowerCase();
+  if (sub === 'on' || sub === 'off') {
+    bw.enabled = sub === 'on'; c.save();
+    return c.reply(`🔇 Bad-word Auto-Mute: *${sub.toUpperCase()}*`);
+  }
+  if (sub === 'time') {
+    const mins = Math.max(0, Math.min(43200, Math.floor(+rest) || 0));
+    bw.muteMinutes = mins; c.save();
+    return c.reply(`⏱ Mute duration set to: *${mins ? mins + ' min' : 'Permanent (until unmuted)'}*`);
+  }
+  if (sub === 'add' && rest) {
+    if (!bw.words.includes(rest)) bw.words.push(rest);
+    c.save();
+    return c.reply(`✅ Bad word added: *${rest}*`);
+  }
+  if (sub === 'del' && rest) {
+    bw.words = bw.words.filter(w => w !== rest);
+    c.save();
+    return c.reply(`🗑 Bad word removed: *${rest}*`);
+  }
+  if (sub === 'list') {
+    return c.reply(`🔇 *Blocked Bad Words (${bw.words.length})*\n` + (bw.words.length ? bw.words.join(', ') : 'none'));
+  }
+  c.reply(
+    `🔇 *Bad-Word Auto-Mute*\n` +
+    `Status: *${bw.enabled !== false ? 'ON' : 'OFF'}*\n` +
+    `Mute Time: *${bw.muteMinutes ? bw.muteMinutes + ' min' : 'Permanent (until unmuted)'}*\n` +
+    `Total Words: *${bw.words.length}*\n\n` +
+    `• ${c.prefix}badword on | off\n` +
+    `• ${c.prefix}badword time <minutes> _(0 = permanent)_\n` +
+    `• ${c.prefix}badword add <word>\n` +
+    `• ${c.prefix}badword del <word>\n` +
+    `• ${c.prefix}badword list`
+  );
+}});
+
+cmd({ name: 'muteuser', alias: ['chatban'], category: G, group: true, admin: true, botAdmin: true, desc: 'Kisi member ko group mein mute (chat ban) karo', run: async c => {
+  const t = c.target();
+  if (!t) return c.reply(`Mention/reply karein ya number likhein.\nMisal: ${c.prefix}muteuser @user 60`);
+  const minsArg = c.mentioned?.length ? c.args[1] : (c.quotedSender ? c.args[0] : c.args[1]);
+  const mins = Math.max(0, Math.min(43200, Math.floor(+minsArg) || 0));
+  const meta = await c.meta();
+  const tNum = c.num(t);
+  const p = meta.participants.find(x => [x.id, x.phoneNumber, x.lid].filter(Boolean).map(c.num).includes(tNum));
+  if (p?.admin) return c.reply('⛔ Group admin ko mute nahi kiya ja sakta.');
+  const altNum = p ? ([p.id, p.phoneNumber, p.lid].filter(Boolean).map(c.num).find(n => n !== tNum) || '') : '';
+  c.settings.muted ||= {};
+  c.settings.muted[c.from] ||= {};
+  c.settings.muted[c.from][tNum] = { jid: t, alt: altNum, until: mins > 0 ? Date.now() + mins * 60000 : 0, reason: 'manual', at: Date.now() };
+  c.save();
+  await c.sock.sendMessage(c.from, {
+    text: `🔇 @${tNum} ko group mein *mute* kar diya gaya hai${mins > 0 ? ` (${mins} min)` : ''}. Ab inke messages auto-delete honge.`,
+    mentions: [t],
+  }, { quoted: c.m });
+}});
+
+cmd({ name: 'unmuteuser', alias: ['chatunban'], category: G, group: true, admin: true, desc: 'Muted member ko unmute karo', run: async c => {
+  const t = c.target();
+  if (!t) return c.reply(`Mention/reply karein ya number likhein.\nMisal: ${c.prefix}unmuteuser @user`);
+  const tNum = c.num(t);
+  const meta = await c.meta();
+  const p = meta.participants.find(x => [x.id, x.phoneNumber, x.lid].filter(Boolean).map(c.num).includes(tNum));
+  const nums = new Set([tNum, ...(p ? [p.id, p.phoneNumber, p.lid].filter(Boolean).map(c.num) : [])]);
+  const mMap = c.settings.muted?.[c.from];
+  let removed = false;
+  if (mMap) {
+    for (const [k, v] of Object.entries(mMap)) {
+      if (nums.has(k) || nums.has(c.num(v?.jid)) || (v?.alt && nums.has(v.alt))) {
+        delete mMap[k]; removed = true;
+      }
+    }
+    if (removed) c.save();
+  }
+  if (!removed) return c.reply(`ℹ️ @${tNum} mute list mein nahi hai.`, { mentions: [t] });
+  await c.sock.sendMessage(c.from, { text: `🔊 @${tNum} ab group mein unmute ho gaye hain.`, mentions: [t] }, { quoted: c.m });
+}});
+
+cmd({ name: 'muted', category: G, group: true, admin: true, desc: 'Group ke muted members ki list', run: c => {
+  const mMap = c.settings.muted?.[c.from] || {};
+  const now = Date.now();
+  const active = Object.entries(mMap).filter(([, v]) => v && (v.until === 0 || v.until > now));
+  if (!active.length) return c.reply('🔊 Is group mein koi member mute nahi hai.');
+  const lines = active.map(([k, v], i) => `${i + 1}. +${v.alt || k} (${v.until ? Math.ceil((v.until - now) / 60000) + 'm left' : 'permanent'})`);
+  c.reply(`🔇 *Muted Members (${active.length})*\n` + lines.join('\n') + `\n\nUnmute: ${c.prefix}unmuteuser @user`);
 }});
 
 cmd({ name: 'welcome', category: G, group: true, admin: true, desc: '👋 Welcome/Goodbye on/off', run: async c => {
