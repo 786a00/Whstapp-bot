@@ -335,6 +335,7 @@ async function vCommands(){
   <div class="grid2"><label class="field"><span>WhatsApp Channel Link or @newsletter JID</span><input id="rch2" value="${esc(d.rules?.channelJid||'')}" placeholder="https://whatsapp.com/channel/..."></label>
   <label class="field"><span>Publish Target</span><select id="rtg"><option value="all_groups">All Admin Groups</option><option value="channel">WhatsApp Channel</option></select></label></div>
   <label class="field"><span>Update Message (optional — rule will be pasted underneath automatically)</span><textarea id="rup" rows="3" style="font-family:inherit" placeholder="Write your update here, or leave blank to post only the rule notice…"></textarea></label>
+  <div class="row" style="display:flex;justify-content:space-between;align-items:center;padding:4px 0 12px"><div class="l"><b>Notify All Members (Tag) When Posting to Groups</b><span class="mut" style="font-size:13px">Mentions all members so everyone receives a violation notice notification (like <code>.update</code>).</span></div><label class="sw"><input type="checkbox" id="rtag" checked><span></span></label></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="rsv">Save Rule Settings</button><button class="btn pri" id="rpub">Post Update + Rule Now</button></div></div>
   <div class="card"><div class="ch"><div><h2>Command Manager (${d.commands.length})</h2><p class="sub">Enable or disable commands cleanly. Disabled commands are hidden from <code>${esc(d.prefix)}menu</code>.</p></div></div>
   <input class="inp" id="cs" placeholder="Search commands (e.g. kickall, store, sticker)…" value="${esc(csearch)}" style="margin-bottom:12px">
@@ -347,7 +348,7 @@ async function vCommands(){
   $('#msv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{mention:{enabled:$('#me2').checked,number:val('mn2'),mode:val('mm2'),cooldownSec:val('mc2'),text:val('mt2'),keywords:val('mk2').split(',').map(s=>s.trim()).filter(Boolean)}});toast('Auto-Mention saved');vCommands()});
   $('#rcp').onclick=()=>copyText(val('rtx'));
   $('#rsv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{rules:{text:val('rtx'),channelJid:val('rch2'),notifyOnGuard:$('#rng').checked}});toast('Rules saved');vCommands()});
-  $('#rpub').onclick=()=>run(async()=>{await api('/bot/settings','POST',{rules:{text:val('rtx'),channelJid:val('rch2'),notifyOnGuard:$('#rng').checked}});const r=await api('/bot/post-rule','POST',{target:val('rtg'),channelLinkOrJid:val('rch2'),updateText:val('rup'),includeRule:true});toast('Posted to '+r.sentCount+' destination(s)')});
+  $('#rpub').onclick=()=>run(async()=>{await api('/bot/settings','POST',{rules:{text:val('rtx'),channelJid:val('rch2'),notifyOnGuard:$('#rng').checked}});const r=await api('/bot/post-rule','POST',{target:val('rtg'),channelLinkOrJid:val('rch2'),updateText:val('rup'),includeRule:true,tagAll:$('#rtag')?.checked});toast('Posted to '+r.sentCount+' destination(s)')});
   $$('[data-cat]').forEach(b=>b.onclick=()=>{ccat=b.dataset.cat;$$('[data-cat]').forEach(x=>x.classList.toggle('on',x===b));drawList()});
   $('#cs').oninput=e=>{csearch=e.target.value;drawList()};
   drawList();

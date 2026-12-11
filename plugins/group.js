@@ -1,4 +1,5 @@
 const { cmd } = require('../lib/commands');
+const config = require('../config');
 const { publishRules } = require('../lib/rules');
 const G = 'group';
 
@@ -322,6 +323,17 @@ cmd({ name: 'setrules', category: G, owner: true, desc: 'Group/Channel rules not
   c.reply('✅ Rules notice update ho gaya.');
 }});
 
+cmd({ name: 'update', alias: ['notice'], category: G, owner: true, desc: 'Sab admin groups mein violation & rules notice notification ke sath bhejo', run: async c => {
+  const escP = c.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const body = c.text.replace(new RegExp('^' + escP + '(?:update|notice)\\s*', 'i'), '').trim();
+  const r = await publishRules({
+    sock: c.sock, rules: c.settings.rules, target: 'all_groups',
+    updateText: body, includeRule: true, tagAll: true,
+  });
+  if (!r.sentCount) return c.reply('ℹ️ Koi aisa group nahi mila jahan bot admin ho.');
+  await c.reply(`📢 Violation & Rules Notice *${r.sentCount}* admin group(s) mein sab members ko notification ke sath bhej diya gaya hai.`);
+}});
+
 cmd({ name: 'postupdate', alias: ['postchannel'], category: G, owner: true, desc: 'Group ya Channel mein update + rules post karo', run: async c => {
   const body = c.text.replace(new RegExp('^' + c.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:postupdate|postchannel)\\s*', 'i'), '').trim();
   if (!body) {
@@ -344,4 +356,58 @@ cmd({ name: 'postupdate', alias: ['postchannel'], category: G, owner: true, desc
   }
   if (!c.isGroup) return c.reply(`Channel link dein ya command kisi group mein chalayein.\nMisal: ${c.prefix}postchannel https://whatsapp.com/channel/... | Update`);
   await publishRules({ sock: c.sock, rules: c.settings.rules, target: 'group', currentGroupJid: c.from, updateText: body, includeRule: true });
+}});
+
+cmd({ name: 'group', alias: ['admin', 'mygroups', 'admingroups'], category: G, owner: true, desc: 'Jin groups mein aap admin hain unke naam aur links dikhao', run: async c => {
+  const groups = await c.sock.groupFetchAllParticipating();
+  const entries = Object.entries(groups || {});
+  const botNums = new Set([c.num(c.sock.user?.id), c.num(c.sock.user?.lid)].filter(Boolean));
+  const ownerNums = new Set([
+    ...botNums,
+    c.num(c.sender),
+    c.num(c.senderAlt),
+    ...(config.OWNER_NUMBERS || []).map(c.num),
+  ].filter(Boolean));
+
+  const found = [];
+  for (const [jid, g] of entries) {
+    const parts = g.participants || [];
+    let role = null;
+    let botIsAdmin = false;
+    for (const p of parts) {
+      if (!p.admin && !p.isAdmin && !p.isSuperAdmin) continue;
+      const pNums = [p.id, p.phoneNumber, p.lid].filter(Boolean).map(c.num);
+      if (pNums.some(n => botNums.has(n))) botIsAdmin = true;
+      if (pNums.some(n => ownerNums.has(n))) {
+        role = (p.admin === 'superadmin' || p.isSuperAdmin) ? '👑 Creator' : (role || '👮 Admin');
+      }
+    }
+    if (!role) continue;
+    let link = null;
+    if (botIsAdmin) {
+      const code = g.inviteCode || await c.sock.groupInviteCode(jid).catch(() => null);
+      if (code) link = 'https://chat.whatsapp.com/' + code;
+    }
+    found.push({
+      name: g.subject || jid,
+      role,
+      members: g.size || parts.length,
+      link,
+    });
+  }
+
+  if (!found.length) {
+    return c.reply(`ℹ️ Abhi aap kisi bhi group mein admin nahi hain (Total groups: *${entries.length}*).`);
+  }
+
+  const lines = found.map((x, i) =>
+    `*${i + 1}.* *${x.name}* (${x.role} · ${x.members} members)\n` +
+    (x.link ? `🔗 ${x.link}` : '🔒 Link unavailable (bot is not admin in this group)')
+  ).join('\n\n');
+
+  await c.reply(
+    `👮 *Admin Groups (${found.length}/${entries.length})*\n` +
+    `━━━━━━━━━━━━━━━━━━\n\n` +
+    lines
+  );
 }});
