@@ -22,7 +22,7 @@ code{background:var(--sf2);padding:1px 7px;border-radius:6px;font:600 .88em ui-m
 .app{min-height:100vh}
 .side{display:none}
 .top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--bd);padding-top:env(safe-area-inset-top)}
-.top-in{display:flex;align-items:center;gap:10px;padding:10px 16px;max-width:1080px;margin:0 auto}
+.top-in{display:flex;align-items:center;gap:8px;padding:10px 16px;max-width:1120px;margin:0 auto;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
 .logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#19c3a0,#0a7d69);display:grid;place-items:center;color:#fff;box-shadow:0 6px 16px -6px var(--pri)}
 .brand b{display:block;font-size:17px;letter-spacing:-.2px;line-height:1.1}.brand small{color:var(--mut);font-size:12px}
@@ -30,13 +30,13 @@ code{background:var(--sf2);padding:1px 7px;border-radius:6px;font:600 .88em ui-m
 .dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}.pill.ok{background:var(--soft);color:var(--pri2);border-color:transparent}.pill.ok .dot{background:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 25%,transparent)}
 .pill.warn{background:var(--asoft);color:var(--amb)}.pill.warn .dot{background:var(--amb)}.pill.bad{background:var(--rsoft);color:var(--red)}.pill.bad .dot{background:var(--red)}
 .iconbtn{width:38px;height:38px;border-radius:12px;border:1px solid var(--bd);background:var(--sf);display:grid;place-items:center;cursor:pointer;color:var(--tx);transition:.15s}.iconbtn:hover{border-color:var(--pri);color:var(--pri)}
-main{max-width:1080px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
-.bnav{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;background:var(--sf);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-.bnav a,.side a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:12px;color:var(--mut);font-size:10.5px;font-weight:600;text-decoration:none;cursor:pointer}
+main{max-width:1120px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;overflow-x:auto;background:var(--sf);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.bnav a,.side a{flex:1 0 58px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border-radius:12px;color:var(--mut);font-size:10.5px;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap}
 .bnav a.on{color:var(--pri);background:var(--soft)}
 @media(min-width:900px){
- .app{display:grid;grid-template-columns:240px 1fr}
- .side{display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;padding:20px 14px;border-right:1px solid var(--bd);background:var(--sf)}
+ .app{display:grid;grid-template-columns:245px 1fr}
+ .side{display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;padding:20px 14px;border-right:1px solid var(--bd);background:var(--sf);overflow-y:auto}
  .side .brand{padding:4px 8px 18px}.side a{flex:none;flex-direction:row;gap:12px;padding:11px 14px;font-size:14.5px}
  .side a:hover{background:var(--sf2);color:var(--tx)}.side a.on{background:var(--soft);color:var(--pri2)}
  .side .sp{flex:1}.bnav{display:none}main{padding-bottom:40px}.top .brand{display:none}.top-in{justify-content:flex-end}
@@ -46,7 +46,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-
 .card{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);box-shadow:var(--sh);padding:18px;margin-bottom:14px}
 .card h2{font-size:16px;letter-spacing:-.1px}.card .sub{color:var(--mut);font-size:13px;margin-top:2px}
 .ch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
-.pagehead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 14px}.pagehead h1{font-size:22px;letter-spacing:-.4px}
+.pagehead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 14px;flex-wrap:wrap}.pagehead h1{font-size:22px;letter-spacing:-.4px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border-radius:13px;border:1px solid var(--bd);background:var(--sf);cursor:pointer;font-weight:650;transition:.15s;text-decoration:none}
 .btn:hover{border-color:var(--pri);color:var(--pri)}.btn:active{transform:scale(.98)}.btn[disabled]{opacity:.55;pointer-events:none}
 .btn.pri{background:linear-gradient(135deg,var(--pri),var(--pri2));border-color:transparent;color:#fff;box-shadow:0 8px 18px -8px var(--pri)}.btn.pri:hover{color:#fff;filter:brightness(1.06)}
@@ -66,23 +66,27 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-
 .stat{display:flex;gap:12px;align-items:center;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:14px;box-shadow:var(--sh)}
 .si{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--soft);color:var(--pri2);flex:none}.si.b{background:var(--bsoft);color:var(--blue)}.si.a{background:var(--asoft);color:var(--amb)}.si.r{background:var(--rsoft);color:var(--red)}
 .sv{font-size:19px;font-weight:750;letter-spacing:-.3px;line-height:1.2}.sl{font-size:12px;color:var(--mut)}
-.banner{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;border-radius:14px;margin-bottom:14px;font-size:14px}.banner.bad{background:var(--rsoft);color:var(--red)}.banner.warn{background:var(--asoft);color:var(--amb)}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;border-radius:14px;margin-bottom:14px;font-size:14px}.banner.bad{background:var(--rsoft);color:var(--red)}.banner.warn{background:var(--asoft);color:var(--amb)}.banner.ok{background:var(--soft);color:var(--pri2)}
 .steps{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:10px}.steps li{display:flex;gap:12px;align-items:center;color:var(--mut);font-size:14px}.steps i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--pri2);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
 .codebox{border:2px dashed var(--pri);background:var(--soft);border-radius:16px;padding:18px;text-align:center}.codebox .c{font:800 34px ui-monospace,monospace;letter-spacing:5px;color:var(--pri2)}
 .qrbox{display:grid;place-items:center;padding:14px;background:#fff;border-radius:16px;border:1px solid var(--bd);width:max-content;max-width:100%;margin:0 auto}.qrbox img{width:240px;max-width:100%;display:block}
 .wa-ok{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.wa-ok .big{width:50px;height:50px;border-radius:16px;background:var(--soft);color:var(--pri);display:grid;place-items:center}.wa-ok>div:nth-child(2){flex:1;min-width:140px}
 .spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--bd);border-top-color:var(--pri);animation:sp .8s linear infinite;display:inline-block}@keyframes sp{to{transform:rotate(360deg)}}
 .phone{display:flex;align-items:center;gap:0;border:1px solid var(--bd);background:var(--sf2);border-radius:13px;overflow:hidden;margin-bottom:12px}.phone span{padding:0 12px;font-weight:700;color:var(--pri2);background:var(--soft);align-self:stretch;display:grid;place-items:center}.phone input{border:0;background:transparent;padding:13px 12px;flex:1;outline:none;min-width:0;font-size:16px}
-.list>.row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--bd);flex-wrap:wrap}.list>.row:last-child{border:0;padding-bottom:0}.row .l{min-width:0;flex:1 1 200px}.row .l b{display:block;overflow:hidden;text-overflow:ellipsis}.row .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.list>.row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--bd);flex-wrap:wrap}.list>.row:last-child{border:0;padding-bottom:0}.row .l{min-width:0;flex:1 1 220px}.row .l b{display:block;overflow:hidden;text-overflow:ellipsis}.row .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pgrid{display:grid;gap:14px}@media(min-width:700px){.pgrid{grid-template-columns:1fr 1fr}}.pgrid .card{margin:0}
 .bar{height:7px;border-radius:9px;background:var(--sf2);overflow:hidden;margin:10px 0 6px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pri),#5fe0c4);border-radius:9px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:88px;padding:12px 4px 0;border-top:1px solid var(--bd);margin-top:12px}
+.bars .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;height:100%;justify-content:flex-end}
+.bars .b{width:100%;background:linear-gradient(180deg,var(--pri),var(--pri2));border-radius:4px 4px 2px 2px;min-height:3px;transition:.2s}
+.bars .t{font-size:9px;color:var(--mut);writing-mode:horizontal-tb;white-space:nowrap;overflow:hidden}
 .empty{text-align:center;padding:34px 10px;color:var(--mut)}.empty .ei{width:56px;height:56px;border-radius:18px;background:var(--sf2);display:grid;place-items:center;margin:0 auto 12px}
 .todo{display:flex;gap:12px;align-items:center;padding:10px 0;cursor:pointer}.todo .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--bd);display:grid;place-items:center;flex:none;color:#fff}.todo.done .ck{background:var(--pri);border-color:var(--pri)}.todo.done b{text-decoration:line-through;color:var(--mut)}
 .sw{position:relative;width:48px;height:28px;flex:none}.sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}.sw span{position:absolute;inset:0;border-radius:99px;background:var(--bd);transition:.2s}.sw span:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}.sw input:checked+span{background:var(--pri)}.sw input:checked+span:after{transform:translateX(20px)}
 .copy{display:flex;gap:8px;align-items:center;background:var(--sf2);border-radius:12px;padding:8px 8px 8px 12px;margin-top:8px;font:12.5px ui-monospace,monospace;word-break:break-all}.copy span{flex:1}
 .skel{border-radius:var(--r);height:110px;margin-bottom:14px;background:linear-gradient(100deg,var(--sf2) 30%,var(--sf) 50%,var(--sf2) 70%);background-size:300% 100%;animation:sh 1.2s infinite}@keyframes sh{to{background-position:-100% 0}}
 .mback{position:fixed;inset:0;z-index:60;background:rgba(5,12,10,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;animation:fi .15s}
-.modal{background:var(--sf);width:100%;max-width:480px;border-radius:22px 22px 0 0;max-height:92vh;overflow:auto;animation:up .2s;padding-bottom:env(safe-area-inset-bottom)}
+.modal{background:var(--sf);width:100%;max-width:520px;border-radius:22px 22px 0 0;max-height:92vh;overflow:auto;animation:up .2s;padding-bottom:env(safe-area-inset-bottom)}
 @media(min-width:640px){.mback{align-items:center;padding:20px}.modal{border-radius:22px}}
 .mh{display:flex;justify-content:space-between;align-items:center;padding:18px 20px 6px}.mh h3{font-size:18px}.mb{padding:10px 20px}.mf{display:flex;gap:10px;justify-content:flex-end;padding:8px 20px 20px}.mf .btn{flex:1}@media(min-width:640px){.mf .btn{flex:none}}
 @keyframes fi{from{opacity:0}}@keyframes up{from{transform:translateY(30px);opacity:0}}
@@ -90,22 +94,23 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-
 .toast{background:var(--tx);color:var(--bg);padding:11px 16px;border-radius:13px;font-weight:600;font-size:14px;box-shadow:0 10px 30px -8px rgba(0,0,0,.4);animation:up .2s;max-width:420px;display:flex;gap:8px;align-items:center}.toast.err{background:var(--red);color:#fff}
 /* login */
 .login{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(900px 500px at 50% -10%,color-mix(in srgb,var(--pri) 22%,transparent),transparent),var(--bg)}
-.login .card{width:100%;max-width:400px;padding:28px}.login .logo{width:56px;height:56px;border-radius:18px;margin:0 auto 14px}.login h1{text-align:center;font-size:24px;letter-spacing:-.5px}.login p.mut{text-align:center;margin:4px 0 22px}
+.login .card{width:100%;max-width:430px;padding:28px}.login .logo{width:56px;height:56px;border-radius:18px;margin:0 auto 14px}.login h1{text-align:center;font-size:24px;letter-spacing:-.5px}.login p.mut{text-align:center;margin:4px 0 18px}
 .pw{position:relative}.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mut);padding:8px;cursor:pointer;font-weight:700;font-size:12px}
 </style>
 </head>
 <body>
 <div id="root"></div><div id="toasts"></div>
 <script>
-const P={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',receipt:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2 .8 3.5 2.6 3.5 5.7"/>',layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',logout:'<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/>',moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',plus:'<path d="M12 5v14M5 12h14"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',check:'<path d="m5 12 5 5L20 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4"/>',phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.01"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',wa:'<path d="M20 12a8 8 0 0 1-11.9 7L4 20l1.1-4A8 8 0 1 1 20 12z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 .8c-1-.5-2-1.500-2.500-2.500l.8-1-1-2z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',cmd:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>'};
+const P={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',receipt:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2 .8 3.5 2.6 3.5 5.7"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/>',layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',logout:'<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/>',moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',plus:'<path d="M12 5v14M5 12h14"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',check:'<path d="m5 12 5 5L20 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4"/>',phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.01"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',wa:'<path d="M20 12a8 8 0 0 1-11.9 7L4 20l1.1-4A8 8 0 1 1 20 12z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 .8c-1-.5-2-1.5-2.5-2.5l.8-1-1-2z"/>',cmd:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>'};
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=(n,s=18)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]||''}</svg>`;
 const money=n=>'Rs '+Number(n||0).toLocaleString('en-US');
 const fd=ms=>ms?new Date(ms).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'—';
+const fdt=ms=>ms?new Date(ms).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
 const daysLeft=ms=>Math.ceil((ms-Date.now())/864e5);
 const val=id=>{const e=document.getElementById(id);return e?e.value:''};
-let me=null,timers={},waMode='qr',waPrefix='92',waKey='',waTick=null;
+let me=null,pubCfg={allowSignup:true,defaultSignupDays:0,version:'2.1.0'},authTab='login',timers={},waMode='qr',waPrefix='92',waKey='',waTick=null;
 
 /* ---------- helpers ---------- */
 function toast(t,type='ok'){const e=document.createElement('div');e.className='toast '+(type==='err'?'err':'');e.innerHTML=(type==='err'?ic('alert',16):ic('check',16))+'<span>'+esc(t)+'</span>';$('#toasts').appendChild(e);setTimeout(()=>e.remove(),3400)}
@@ -128,47 +133,113 @@ const copyText=t=>navigator.clipboard?.writeText(t).then(()=>toast('Copied'),()=
 const empty=(icon,t,s)=>`<div class="empty"><div class="ei">${ic(icon,26)}</div><b style="color:var(--tx)">${esc(t)}</b><p>${esc(s||'')}</p></div>`;
 const skel=n=>Array.from({length:n},()=>'<div class="skel"></div>').join('');
 const main=h=>{const m=$('#main');if(m)m.innerHTML=h};
+const roleLabel=r=>r==='super'?'Super Admin':r==='admin'?'Reseller Admin':r==='reseller'?'Reseller Panel':'User Panel';
+const roleBadge=r=>r==='super'?'<span class="badge ok">Super Admin</span>':r==='admin'?'<span class="badge blue">Reseller Admin</span>':r==='reseller'?'<span class="badge blue">Reseller</span>':'<span class="badge ok">Customer User</span>';
 
-/* ---------- login ---------- */
-function showLogin(){
+/* ---------- login & create account ---------- */
+async function showLogin(){
   Object.values(timers).forEach(clearInterval);timers={};
-  $('#root').innerHTML=`<div class="login"><div class="card"><div class="logo">${ic('bolt',28)}</div><h1>iKickPro</h1><p class="mut">Sign in to your control panel</p>
-  <label class="field"><span>Username</span><input id="lu" autocapitalize="off" autocomplete="username"></label>
-  <label class="field"><span>Password</span><div class="pw"><input id="lp" type="password" autocomplete="current-password"><button type="button" id="lt">SHOW</button></div></label>
-  <button class="btn pri block" id="lg">Sign in</button></div></div>`;
-  $('#lt').onclick=()=>{const p=$('#lp'),s=p.type==='password';p.type=s?'text':'password';$('#lt').textContent=s?'HIDE':'SHOW'};
-  const go=()=>run(async()=>{const b=$('#lg');b.disabled=true;try{await api('/login','POST',{username:val('lu'),password:val('lp')});boot()}finally{b.disabled=false}});
-  $('#lg').onclick=go;
-  $('#lp').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
-  $('#lu').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lp').focus()});
+  try{pubCfg=await api('/public/config')}catch{}
+  if(!pubCfg.allowSignup)authTab='login';
+  const drawAuth=()=>{
+    const su=pubCfg.allowSignup!==false;
+    const reg=authTab==='register'&&su;
+    $('#root').innerHTML=`<div class="login"><div class="card"><div class="logo">${ic('bolt',28)}</div><h1>${esc(pubCfg.botName||'iKickPro')}</h1><p class="mut">${reg?'Create your own WhatsApp Bot & User Panel':'Sign in to your User or Admin Panel'}</p>
+    ${su?`<div class="seg"><button type="button" id="tLog" class="${!reg?'on':''}">Sign In</button><button type="button" id="tReg" class="${reg?'on':''}">Create Account</button></div>`:''}
+    ${reg?`
+      <div class="banner ok" style="font-size:13px">${ic('wa',18)}<div>Every account gets its own separate WhatsApp connection, all 77 bot commands, Auto-Guard & User Panel.</div></div>
+      <label class="field"><span>Full Name</span><input id="rn" maxlength="50" placeholder="e.g. Ali Khan"></label>
+      <div class="grid2">
+        <label class="field"><span>Username</span><input id="ru" autocapitalize="off" autocomplete="username" placeholder="e.g. alikhan"></label>
+        <label class="field"><span>WhatsApp No. (optional)</span><input id="rph" inputmode="numeric" placeholder="923001234567"></label>
+      </div>
+      <label class="field"><span>Password</span><div class="pw"><input id="rp" type="password" autocomplete="new-password" placeholder="Min 6 characters"><button type="button" id="rt">SHOW</button></div></label>
+      <button class="btn pri block" id="rg">Create My Bot Account</button>
+    `:`
+      <label class="field"><span>Username</span><input id="lu" autocapitalize="off" autocomplete="username"></label>
+      <label class="field"><span>Password</span><div class="pw"><input id="lp" type="password" autocomplete="current-password"><button type="button" id="lt">SHOW</button></div></label>
+      <button class="btn pri block" id="lg">Sign In</button>
+      ${su?`<p class="hint" style="text-align:center;margin-top:14px">New customer? <a href="#" id="swReg" style="color:var(--pri);font-weight:700;text-decoration:none">Create an account</a></p>`:''}
+    `}
+    </div></div>`;
+    if($('#tLog'))$('#tLog').onclick=()=>{authTab='login';drawAuth()};
+    if($('#tReg'))$('#tReg').onclick=()=>{authTab='register';drawAuth()};
+    if($('#swReg'))$('#swReg').onclick=e=>{e.preventDefault();authTab='register';drawAuth()};
+    if(reg){
+      $('#rt').onclick=()=>{const p=$('#rp'),s=p.type==='password';p.type=s?'text':'password';$('#rt').textContent=s?'HIDE':'SHOW'};
+      const goReg=()=>run(async()=>{const b=$('#rg');b.disabled=true;try{await api('/register','POST',{name:val('rn'),username:val('ru'),phone:val('rph'),password:val('rp')});toast('Account created! Link your WhatsApp below.');boot()}finally{b.disabled=false}});
+      $('#rg').onclick=goReg;
+      $('#rp').addEventListener('keydown',e=>{if(e.key==='Enter')goReg()});
+    }else{
+      $('#lt').onclick=()=>{const p=$('#lp'),s=p.type==='password';p.type=s?'text':'password';$('#lt').textContent=s?'HIDE':'SHOW'};
+      const go=()=>run(async()=>{const b=$('#lg');b.disabled=true;try{await api('/login','POST',{username:val('lu'),password:val('lp')});boot()}finally{b.disabled=false}});
+      $('#lg').onclick=go;
+      $('#lp').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+      $('#lu').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lp').focus()});
+    }
+  };
+  drawAuth();
 }
 
-/* ---------- shell ---------- */
-const NAV=[['home','Home','home'],['products','Tools','box'],['orders','Orders','receipt'],['commands','Bot App','cmd'],['payments','Payments','wallet']];
-const SNAV=[['admins','Admins','users'],['plans','Plans','layers']];
-function navItems(){return me.role==='super'?[...NAV,...SNAV]:NAV}
+/* ---------- shell & profile ---------- */
+const USER_NAV=[['home','Home','home'],['commands','Bot App','cmd'],['history','History','clock'],['products','Tools','box'],['orders','Orders','receipt'],['payments','Payments','wallet']];
+function navItems(){
+  if(me.role==='super')return [['home','Home','home'],['admins','Users & Resellers','users'],['history','History','clock'],['commands','Bot App','cmd'],['products','Tools','box'],['orders','Orders','receipt'],['payments','Payments','wallet'],['plans','Plans','layers']];
+  if(me.role==='admin')return [['home','Home','home'],['resellers','Resellers','users'],['commands','Bot App','cmd'],['history','History','clock'],['products','Tools','box'],['orders','Orders','receipt'],['payments','Payments','wallet']];
+  return USER_NAV;
+}
+function openProfileModal(){
+  modal({
+    title:`My Account · ${roleLabel(me.role)}`,
+    html:`<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+      ${roleBadge(me.role)}
+      <span class="badge">${me.role==='super'||me.unlimited||me.expires_at===-1?'Unlimited':(daysLeft(me.expires_at)+' days left')}</span>
+      <span class="badge"><code>@${esc(me.username)}</code></span>
+    </div>
+    <label class="field"><span>Display Name</span><input id="prn" maxlength="50" value="${esc(me.name)}"></label>
+    <label class="field"><span>Owner WhatsApp Number (for Admin mentions & commands)</span><input id="prph" inputmode="numeric" value="${esc(me.phone||'')}" placeholder="e.g. 923001234567"></label>
+    <hr style="border:0;border-top:1px solid var(--bd);margin:14px 0">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">Change Password (optional)</div>
+    <div class="grid2">
+      <label class="field"><span>Current Password</span><input id="prcp" type="password" autocomplete="current-password"></label>
+      <label class="field"><span>New Password</span><input id="prnp" type="password" autocomplete="new-password" placeholder="Min 6 chars"></label>
+    </div>`,
+    actions:[
+      {label:'Cancel'},
+      {label:'Save Changes',cls:'pri',fn:async()=>{
+        const body={name:val('prn'),phone:val('prph')};
+        if(val('prnp')){body.currentPassword=val('prcp');body.newPassword=val('prnp')}
+        const r=await api('/profile','POST',body);
+        me={...me,...r.user};
+        toast('Account updated');
+        shell();
+      }},
+    ],
+  });
+}
 function shell(){
   const items=navItems(),link=i=>`<a data-r="${i[0]}" href="#/${i[0]}">${ic(i[2],20)}<span>${i[1]}</span></a>`;
   const dark=document.documentElement.dataset.theme==='dark';
-  $('#root').innerHTML=`<div class="app"><aside class="side"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>iKickPro</b><small>v${esc(me.version||'2.1.0')}</small></div></div>${items.map(link).join('')}<div class="sp"></div><a id="lo2">${ic('logout',20)}<span>Sign out</span></a></aside>
-  <div><header class="top"><div class="top-in"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>iKickPro</b><small>${esc(me.name)}</small></div></div>
-  <span class="pill" id="wpill"><i class="dot"></i><span>WhatsApp</span></span><button class="iconbtn" id="th" aria-label="Toggle theme">${ic(dark?'sun':'moon')}</button><button class="iconbtn" id="lo" aria-label="Sign out">${ic('logout')}</button></div></header>
+  $('#root').innerHTML=`<div class="app"><aside class="side"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>${esc(me.botName||'iKickPro')}</b><small>${esc(roleLabel(me.role))} · v${esc(me.version||'2.1.0')}</small></div></div>${items.map(link).join('')}<div class="sp"></div><a id="prof2">${ic('user',20)}<span>@${esc(me.username)}</span></a><a id="lo2">${ic('logout',20)}<span>Sign out</span></a></aside>
+  <div><header class="top"><div class="top-in"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>${esc(me.botName||'iKickPro')}</b><small>${esc(me.name)} · ${esc(roleLabel(me.role))}</small></div></div>
+  <span class="pill" id="wpill"><i class="dot"></i><span>WhatsApp</span></span><button class="iconbtn" id="prof" title="My Account" aria-label="My Account">${ic('user')}</button><button class="iconbtn" id="th" aria-label="Toggle theme">${ic(dark?'sun':'moon')}</button><button class="iconbtn" id="lo" aria-label="Sign out">${ic('logout')}</button></div></header>
   <main id="main"></main></div><nav class="bnav">${items.map(link).join('')}</nav></div>`;
   const out=()=>run(async()=>{await api('/signout','POST');me=null;showLogin()});$('#lo').onclick=out;$('#lo2').onclick=out;
+  $('#prof').onclick=openProfileModal;$('#prof2').onclick=openProfileModal;
   $('#th').onclick=()=>{const d=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=d;localStorage.setItem('ikp_theme',d);$('#th').innerHTML=ic(d==='dark'?'sun':'moon')};
   const pill=async()=>{try{setPill(await api('/wa/status'))}catch{}};pill();timers.pill=setInterval(pill,10000);
   render();
 }
 function setPill(s){const p=$('#wpill');if(!p)return;const m={connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting'],replaced:['bad','Conflict'],expired:['bad','Expired'],loggedout:['bad','Logged out']}[s.state]||['bad','Not linked'];p.className='pill '+m[0];p.lastChild.textContent='WhatsApp · '+m[1]}
-const views={home:vHome,products:vProducts,orders:vOrders,commands:vCommands,payments:vPayments,admins:vAdmins,plans:vPlans};
+const views={home:vHome,products:vProducts,orders:vOrders,commands:vCommands,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans};
 function render(){
   const r=(location.hash.replace('#/','')||'home'),ok=navItems().some(i=>i[0]===r)?r:'home';
-  clearInterval(timers.wa);$$('[data-r]').forEach(a=>a.classList.toggle('on',a.dataset.r===ok));
+  clearInterval(timers.wa);clearInterval(timers.mon);$$('[data-r]').forEach(a=>a.classList.toggle('on',a.dataset.r===ok));
   main(skel(3));window.scrollTo(0,0);run(views[ok]);
 }
 addEventListener('hashchange',()=>me&&render());
 async function boot(){try{me=await api('/me')}catch{return showLogin()}shell()}
-const subBanner=()=>{if(me.role==='super')return'';if(!me.running)return`<div class="banner bad">${ic('alert')}<div><b>Account paused.</b><br>Your subscription has ended or the account is suspended. The bot is not answering customers. Contact your provider to renew.</div></div>`;const d=daysLeft(me.expires_at);return d<=7?`<div class="banner warn">${ic('clock')}<div><b>${d<=0?'Expires today':d+' day'+(d>1?'s':'')+' left.'}</b><br>Renew soon so your bot keeps answering customers.</div></div>`:''};
+const subBanner=()=>{if(me.role==='super'||me.unlimited||me.expires_at===-1)return'';if(!me.running)return`<div class="banner bad">${ic('alert')}<div><b>Account paused.</b><br>Your subscription has ended or the account is suspended. The bot is not answering customers. Contact your provider to renew.</div></div>`;const d=daysLeft(me.expires_at);return d<=7?`<div class="banner warn">${ic('clock')}<div><b>${d<=0?'Expires today':d+' day'+(d>1?'s':'')+' left.'}</b><br>Renew soon so your bot keeps answering customers.</div></div>`:''};
 
 /* ---------- WhatsApp connect card ---------- */
 const COUNTRIES=[['92','🇵🇰 +92'],['91','🇮🇳 +91'],['880','🇧🇩 +880'],['971','🇦🇪 +971'],['966','🇸🇦 +966'],['44','🇬🇧 +44'],['1','🇺🇸 +1']];
@@ -176,7 +247,7 @@ const STEPS=(code)=>`<ul class="steps"><li><i>1</i>Open WhatsApp → Settings �
 function fullNumber(){const raw=val('wph').replace(/\D/g,'');if(!raw)return'';return raw.startsWith(waPrefix)&&raw.length>waPrefix.length+6?raw:waPrefix+raw.replace(/^0+/,'')}
 function drawWA(s){
   const el=$('#wa');if(!el)return;let h='';
-  if(s.state==='connected')h=`<div class="wa-ok"><div class="big">${ic('check',26)}</div><div><b style="font-size:17px">Connected</b><div class="mut">+${esc(s.number)}</div></div><button class="btn danger sm" id="wOff">Disconnect</button></div><p class="hint">Send <code>.menu</code> from any chat to see all commands, and <code>.store</code> to show your tools.</p>`;
+  if(s.state==='connected')h=`<div class="wa-ok"><div class="big">${ic('check',26)}</div><div><b style="font-size:17px">Connected</b><div class="mut">+${esc(s.number)}</div></div><button class="btn danger sm" id="wOff">Disconnect</button></div><p class="hint">Your personal bot is live! Send <code>.menu</code> from any chat to use all commands, or configure everything in <b>Bot App</b>.</p>`;
   else if(s.state==='qr')h=`<div class="qrbox"><img alt="QR code" src="${esc(s.qr)}"></div>${STEPS(false)}<button class="btn sm" id="wCancel" style="margin-top:16px">Cancel</button>`;
   else if(s.state==='pairing'){const c=String(s.code||'');h=`<div class="codebox"><div class="mut" style="font-size:12px;font-weight:700;letter-spacing:.08em">YOUR PAIRING CODE</div><div class="c">${esc(c.slice(0,4)+'-'+c.slice(4))}</div><button class="btn sm" id="wCopy" style="margin-top:10px">${ic('copy',15)} Copy code</button></div>${STEPS(true)}<button class="btn sm" id="wCancel" style="margin-top:16px">Cancel</button>`}
   else if(s.state==='connecting'||s.state==='closed')h=`<div class="wa-ok"><span class="spin"></span><div><b>${s.state==='closed'?'Reconnecting…':'Connecting…'}</b><div class="mut" style="font-size:13px">${s.error?esc(s.error):'This usually takes a few seconds.'}</div></div>${s.registered?'<button class="btn danger sm" id="wOff">Disconnect</button>':'<button class="btn sm" id="wCancel">Cancel</button>'}</div>`;
@@ -199,9 +270,15 @@ function initWA(){
   waTick();timers.wa=setInterval(waTick,2500);
 }
 
-/* ---------- views ---------- */
+/* ---------- shared UI helpers ---------- */
 const STATUS={delivered:['ok','Delivered'],review:['warn','Needs approval'],paid:['warn','Paid · no stock'],pending:['','Awaiting payment'],failed:['bad','Failed'],rejected:['bad','Rejected']};
 const stat=(icon,tone,v,l)=>`<div class="stat"><div class="si ${tone}">${ic(icon,20)}</div><div><div class="sv">${v}</div><div class="sl">${l}</div></div></div>`;
+const ACT_TONE={signup:['ok','Signup'],login:['','Login'],wa_connect:['ok','WA Connected'],wa_disconnect:['bad','WA Unlinked'],command:['blue','Command'],guard:['warn','Auto-Guard'],order:['ok','Order'],admin_action:['','Admin']};
+function activityRow(x,showAccount=false){
+  const t=ACT_TONE[x.type]||['',x.type];
+  const acc=showAccount&&x.username?`<span class="badge">@${esc(x.username)}</span> `:'';
+  return `<div class="row"><div class="l"><b>${acc}<span class="badge ${t[0]}">${t[1]}</span> ${esc(x.title)}</b><span class="mut" style="font-size:12.5px">${fdt(x.created)}${x.detail?' · '+esc(x.detail):''}${x.actor&&!showAccount?' · '+esc(x.actor):''}</span></div></div>`;
+}
 function orderRow(o,acts){
   const st=STATUS[o.status]||['',o.status],can=['pending','review','paid','failed'].includes(o.status);
   return `<div class="row"><div class="l"><b>${esc(o.product)} <span class="mut" style="font-weight:500">· ${esc(o.id)}</span></b><span class="mut" style="font-size:13px">+${esc(o.customer)} · ${esc(o.provider||'')} · ${fd(o.created)}${o.txn?' · TID '+esc(o.txn):''}${o.cred?' · '+esc(o.cred):''}</span>${o.note?`<div class="mut" style="font-size:12px">${esc(o.note)}</div>`:''}</div>
@@ -210,19 +287,163 @@ function bindOrders(reload){
   $$('[data-a]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('Only approve after you have confirmed the money in your account. The login details will be sent to the customer right away.','Approve & deliver')){const r=await api('/orders/'+b.dataset.a+'/approve','POST');toast(r.result);reload()}}));
   $$('[data-r]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('The customer will be told the payment was not verified.','Reject',true)){await api('/orders/'+b.dataset.r+'/reject','POST');reload()}}));
 }
+function trafficChart(hourly){
+  if(!hourly?.length)return'';
+  const max=Math.max(1,...hourly.map(h=>h.httpReqs+h.waMsgs));
+  return `<div class="bars">${hourly.map((h,i)=>{const v=h.httpReqs+h.waMsgs;const pct=Math.max(3,Math.round(v/max*100));return `<div class="col" title="${esc(h.label)} · ${h.httpReqs} HTTP, ${h.waMsgs} WA msgs, ${h.waCmds} cmds"><div class="b" style="height:${pct}%"></div><span class="t">${i%4===0?esc(h.label.slice(0,2)):''}</span></div>`}).join('')}</div>`;
+}
+
+/* ---------- vHome ---------- */
 async function vHome(){
-  const [st,g,prods,orders]=await Promise.all([api('/stats'),api('/gateway'),api('/products'),api('/orders')]);
+  const reqs=[api('/stats'),api('/gateway'),api('/products'),api('/orders'),me.role==='super'?api('/super/history?limit=6'):api('/history')];
+  const [st,g,prods,orders,hist]=await Promise.all(reqs);
   const hasPay=(g.jazzcash.enabled&&g.jazzcash.merchantId&&g.jazzcash.hasSalt)||!!g.manual;
-  const todo=[['Link your WhatsApp',$('#wpill')?.classList.contains('ok'),'home'],['Add your first tool',prods.length>0,'products'],['Upload account stock',st.stock>0,'products'],['Set a payment method',hasPay,'payments']];
+  const todo=[['Link your own WhatsApp',$('#wpill')?.classList.contains('ok'),'home'],['Configure Bot App & Auto-Guard',true,'commands'],['Add your first tool',prods.length>0,'products'],['Upload account stock',st.stock>0,'products'],['Set a payment method',hasPay,'payments']];
   const pf=st.platform;
-  main(`<div class="pagehead"><h1>Hello, ${esc(me.name.split(' ')[0])} 👋</h1>${me.role==='super'?'<span class="badge ok">Super Admin</span>':me.running?`<span class="badge ok">${daysLeft(me.expires_at)} days left</span>`:''}</div>${subBanner()}
-  <div class="card"><div class="ch"><div><h2>WhatsApp Bot</h2><p class="sub">Link your own WhatsApp number to run the store.</p></div></div><div id="wa"><div class="skel" style="height:90px;margin:0"></div></div></div>
-  ${pf?`<div class="stats">${stat('users','b',pf.running+' / '+pf.admins,'Active admins')}${stat('clock','a',pf.expiring,'Expiring in 7 days')}${stat('chart','',money(pf.revenue),'Platform sales')}${stat('alert','r',pf.admins-pf.running,'Expired / paused')}</div>`:''}
+  const tr=pf?.traffic;
+  main(`<div class="pagehead"><div><h1>${me.role==='super'?'Super Admin Dashboard':me.role==='admin'?'Reseller Admin Panel':'Hello, '+esc(me.name.split(' ')[0])+' 👋'}</h1><span class="mut" style="font-size:13px">${esc(roleLabel(me.role))} · @${esc(me.username)}</span></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      ${me.role==='super'?'<span class="badge ok">Super Admin</span>':me.unlimited||me.expires_at===-1?'<span class="badge ok">Active · Unlimited</span>':me.running?`<span class="badge ok">${daysLeft(me.expires_at)} days left</span>`:''}
+      ${me.role==='super'?'<a class="btn pri sm" href="#/admins">'+ic('plus',15)+' Add Reseller / User</a>':me.role==='admin'?'<a class="btn pri sm" href="#/resellers">'+ic('plus',15)+' Add Reseller</a>':''}
+    </div></div>${subBanner()}
+  ${pf?`
+    <div class="stats">
+      ${stat('users','b',pf.totalAccounts,`${pf.users} users · ${pf.resellers} resellers`)}
+      ${stat('wa','',`${pf.connectedBots} / ${pf.maxSessions}`,`Connected bots (${pf.todaySignups} new today)`)}
+      ${stat('bolt','a',`${tr?.rpm||0} /min`,`${tr?.reqs24h||0} reqs 24h · ${tr?.totalHttpReqs||0} total`)}
+      ${stat('chart','',`${tr?.waMsgs24h||0} msgs`,`${tr?.waCmds24h||0} cmds · ${tr?.guardHits24h||0} guard`)}
+    </div>
+    <div class="card"><div class="ch"><div><h2>Live Requests & Platform Traffic (24h)</h2><p class="sub">Total HTTP: ${tr?.totalHttpReqs||0} · API: ${tr?.totalApiReqs||0} · WA Msgs: ${tr?.totalWaMsgs||0} · Commands: ${tr?.totalWaCmds||0} · Signups: ${tr?.totalSignups||0}</p></div><a class="btn sm" href="#/history">Full History & Monitor</a></div>
+    ${trafficChart(tr?.hourly)}</div>
+    <div class="card"><div class="ch"><div><h2>Public Registration ("Create Account")</h2><p class="sub">Allow customers to sign up and instantly receive their own WhatsApp bot & User Panel.</p></div><label class="sw"><input type="checkbox" id="sas" ${pf.allowSignup?'checked':''}><span></span></label></div>
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1;min-width:200px;margin:0"><span>Default Signup Validity (days · 0 = Unlimited)</span><input id="sad" type="number" min="0" max="3650" value="${esc(pf.defaultSignupDays)}"></label><button class="btn pri" id="sasv">Save Signup Settings</button></div></div>
+  `:''}
+  ${st.reseller?`<div class="card"><div class="ch"><div><h2>My Resellers</h2><p class="sub">${st.reseller.running} active of ${st.reseller.total} resellers · ${st.reseller.connected} WhatsApp connected</p></div><a class="btn pri sm" href="#/resellers">Manage Resellers</a></div></div>`:''}
+  <div class="card"><div class="ch"><div><h2>${me.role==='super'?'Your Personal WhatsApp Bot':'My WhatsApp Bot'}</h2><p class="sub">Link your own WhatsApp number — completely isolated from other users.</p></div><button class="btn sm" id="hp">Profile</button></div><div id="wa"><div class="skel" style="height:90px;margin:0"></div></div></div>
+  <div class="stats">${stat('wa','b',st.bot?.waMsgs||0,'My WA messages')}${stat('cmd','',st.bot?.waCmds||0,'Commands run')}${stat('alert','a',st.bot?.guardHits||0,'Guard alerts')}${stat('bolt','',st.bot?.httpReqs||0,'Panel requests')}</div>
   <div class="stats">${stat('chart','',money(st.revenue30),'Sales · 30 days')}${stat('receipt','b',st.orders,'Total orders')}${stat('alert','a',st.needs,'Need approval')}${stat('box','',st.stock,'Accounts in stock')}</div>
-  ${todo.every(t=>t[1])?'':`<div class="card"><h2>Get started</h2><p class="sub" style="margin-bottom:6px">Finish these steps to start selling.</p>${todo.map(t=>`<div class="todo ${t[1]?'done':''}" onclick="location.hash='#/${t[2]}'"><span class="ck">${t[1]?ic('check',14):''}</span><b>${t[0]}</b></div>`).join('')}</div>`}
+  ${todo.slice(0,4).every(t=>t[1])?'':`<div class="card"><h2>Get started</h2><p class="sub" style="margin-bottom:6px">Finish these steps to run your bot & store.</p>${todo.map(t=>`<div class="todo ${t[1]?'done':''}" onclick="location.hash='#/${t[2]}'"><span class="ck">${t[1]?ic('check',14):''}</span><b>${t[0]}</b></div>`).join('')}</div>`}
+  <div class="card"><div class="ch"><h2>${me.role==='super'?'Recent Platform History':'My Bot Activity History'}</h2><a class="btn sm" href="#/history">View all</a></div><div class="list">${(hist.items||[]).slice(0,6).map(x=>activityRow(x,me.role==='super')).join('')||empty('clock','No activity yet','WhatsApp connects, commands, guard deletes & signups appear here.')}</div></div>
   <div class="card"><div class="ch"><h2>Recent orders</h2><a class="btn sm" href="#/orders">View all</a></div><div class="list">${orders.slice(0,5).map(o=>orderRow(o,false)).join('')||empty('receipt','No orders yet','Orders appear here when customers buy on WhatsApp.')}</div></div>`);
+  $('#hp').onclick=openProfileModal;
+  if($('#sasv'))$('#sasv').onclick=()=>run(async()=>{await api('/super/settings','POST',{allowSignup:$('#sas').checked,defaultSignupDays:+val('sad')||0});toast('Signup settings saved');vHome()});
   initWA();
 }
+
+/* ---------- vHistory (User own history OR Super Admin platform history + traffic) ---------- */
+let htype='all',hq='';
+async function vHistory(){
+  const isSup=me.role==='super';
+  const ep=isSup?`/super/history?type=${encodeURIComponent(htype)}&q=${encodeURIComponent(hq)}&limit=150`:`/history?type=${encodeURIComponent(htype)}&q=${encodeURIComponent(hq)}`;
+  const d=await api(ep);
+  const tr=d.traffic,u=d.usage;
+  const types=isSup
+    ?[['all','All'],['signup','Signups'],['login','Logins'],['wa_connect','WA Connect'],['wa_disconnect','WA Unlink'],['command','Commands'],['guard','Auto-Guard'],['order','Orders'],['admin_action','Admin Actions']]
+    :[['all','All'],['command','Commands'],['guard','Auto-Guard'],['wa_connect','WA Connect'],['wa_disconnect','WA Unlink'],['order','Orders'],['login','Logins']];
+  main(`<div class="pagehead"><div><h1>${isSup?'Platform History & Requests':'My Bot Activity History'}</h1><span class="mut" style="font-size:13px">${isSup?'Live user counts, incoming requests & activity feed':'Complete log of commands, Auto-Guard alerts & WhatsApp events for your bot'}</span></div>
+    <button class="btn sm" id="href">Refresh</button></div>${subBanner()}
+  ${isSup&&tr?`
+    <div class="stats">
+      ${stat('bolt','a',`${tr.rpm} /min`,`Live HTTP RPM · ${tr.lastHourReqs} this hour`)}
+      ${stat('chart','b',tr.reqs24h,`Requests (24h) · ${tr.totalHttpReqs} total`)}
+      ${stat('wa','',tr.waMsgs24h,`WA msgs (24h) · ${tr.totalWaMsgs} total`)}
+      ${stat('cmd','',tr.waCmds24h,`Commands (24h) · ${tr.totalGuardHits} guard`)}
+    </div>
+    <div class="card"><div class="ch"><div><h2>Hourly Request & Bot Volume (Last 24h)</h2><p class="sub">Signups (24h): ${tr.signups24h} · API Calls (24h): ${tr.api24h} · Guard Blocks (24h): ${tr.guardHits24h}</p></div></div>${trafficChart(tr.hourly)}</div>
+  `:`
+    <div class="stats">
+      ${stat('wa','b',u?.waMsgs||0,'WA Messages')}
+      ${stat('cmd','',u?.waCmds||0,'Commands Run')}
+      ${stat('alert','a',u?.guardHits||0,'Guard Blocks')}
+      ${stat('bolt','',u?.httpReqs||0,'Panel Requests')}
+    </div>
+  `}
+  <div class="card">
+    <input class="inp" id="hs" placeholder="${isSup?'Search username, command, number, event…':'Search your bot history…'}" value="${esc(hq)}" style="margin-bottom:12px">
+    <div class="chips">${types.map(t=>`<button type="button" class="chip ${htype===t[0]?'on':''}" data-ht="${t[0]}">${t[1]}</button>`).join('')}</div>
+    <div class="list">${(d.items||[]).map(x=>activityRow(x,isSup)).join('')||empty('clock','No matching activity','Events are recorded automatically as your bot runs.')}</div>
+  </div>`);
+  $('#href').onclick=()=>run(vHistory);
+  $$('[data-ht]').forEach(b=>b.onclick=()=>{htype=b.dataset.ht;run(vHistory)});
+  $('#hs').onkeydown=e=>{if(e.key==='Enter'){hq=val('hs');run(vHistory)}};
+}
+
+/* ---------- shared plan helper for reseller & super ---------- */
+const planOpts=pl=>'<option value="__unlim">Unlimited (No Expiry)</option>'+pl.map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.days} days</option>`).join('')+'<option value="">Custom days…</option>';
+const planBody=(pl,pre)=>`<div class="grid2"><label class="field"><span>Validity / Plan</span><select id="${pre}pl">${planOpts(pl)}</select></label><label class="field" id="${pre}cw" style="display:none"><span>Days</span><input id="${pre}d" type="number" min="1" max="3650" inputmode="numeric"></label></div>`;
+const planVal=pre=>{const v=val(pre+'pl');if(v==='__unlim')return{unlimited:true};return v?{planId:+v}:{days:val(pre+'d')}};
+const planBind=pre=>{$('#'+pre+'pl').onchange=e=>{$('#'+pre+'cw').style.display=e.target.value?'none':'block'}};
+
+function accountCard(x,pl,reload,epBase,isSup=false){
+  const unlim=x.unlimited||x.expires_at===-1;
+  const d=daysLeft(x.expires_at);
+  const tone=!x.active?'bad':!x.running?'bad':unlim?'ok':d<=7?'warn':'ok';
+  const badgeTxt=!x.active?'Suspended':!x.running?'Expired':unlim?'Unlimited':d+' days left';
+  return `<div class="card"><div class="ch" style="margin-bottom:8px"><div><h2>${esc(x.name)} ${roleBadge(x.role)}</h2><p class="sub">@${esc(x.username)}${x.phone?' · +'+esc(x.phone):''} · Joined ${fd(x.created)}</p></div><span class="badge ${tone}">${badgeTxt}</span></div>
+  <p class="mut" style="font-size:13px">${unlim?'No automatic expiry':(x.running?'Renews':'Ended')+': '+fd(x.expires_at)}${x.last_seen?' · Seen '+fdt(x.last_seen):''}<br>WhatsApp: <b>${esc(x.wa.state==='connected'?'+'+x.wa.number:x.wa.state==='closed'?'Reconnecting':x.wa.state)}</b> · ${x.usage?.waMsgs||0} msgs · ${x.usage?.waCmds||0} cmds · ${x.usage?.guardHits||0} guard · ${x.usage?.httpReqs||0} reqs<br>Store: ${x.orders} orders · ${money(x.revenue)} sales</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+    ${isSup?`<button class="btn sm" data-vh="${x.id}" data-n="${esc(x.username)}">History</button>`:''}
+    <button class="btn pri sm" data-e="${x.id}" data-n="${esc(x.name)}">Extend</button>
+    <button class="btn sm" data-t="${x.id}" data-v="${x.active?0:1}">${x.active?'Suspend':'Activate'}</button>
+    ${x.wa.state!=='none'?`<button class="btn sm" data-wa="${x.id}" data-n="${esc(x.username)}">Disconnect WA</button>`:''}
+    <button class="btn sm" data-p="${x.id}">Password</button>
+    <button class="btn danger sm" data-x="${x.id}" data-n="${esc(x.name)}">${ic('trash',15)}</button>
+  </div></div>`;
+}
+function bindAccountActions(pl,reload,epBase,isSup=false){
+  if(isSup)$$('[data-vh]').forEach(b=>b.onclick=()=>run(async()=>{
+    const r=await api(`/super/history?adminId=${b.dataset.vh}&limit=40`);
+    modal({title:`History · @${b.dataset.n}`,html:`<div class="list">${(r.items||[]).map(x=>activityRow(x,false)).join('')||empty('clock','No activity yet','')}</div>`,actions:[{label:'Close'}]});
+  }));
+  $$('[data-e]').forEach(b=>b.onclick=()=>{modal({title:'Extend · '+b.dataset.n,html:planBody(pl,'e')+'<p class="hint" style="margin-top:0">Days are added on top of the current expiry date, or select Unlimited.</p>',actions:[{label:'Cancel'},{label:'Save Validity',cls:'pri',fn:async()=>{await api(`${epBase}/${b.dataset.e}/extend`,'POST',planVal('e'));toast('Validity updated');reload()}}]});planBind('e')});
+  $$('[data-t]').forEach(b=>b.onclick=()=>run(async()=>{await api(`${epBase}/${b.dataset.t}/set`,'POST',{active:+b.dataset.v});reload()}));
+  $$('[data-wa]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox(`Disconnect WhatsApp session for @${b.dataset.n}?`,'Disconnect WA',true)){await api(`/resellers/${b.dataset.wa}/disconnect`,'POST');toast('WhatsApp disconnected');reload()}}));
+  $$('[data-p]').forEach(b=>b.onclick=()=>modal({title:'Reset password',html:'<label class="field"><span>New password</span><input id="np2" type="text" placeholder="min 6 characters"></label>',actions:[{label:'Cancel'},{label:'Save',cls:'pri',fn:async()=>{await api(`${epBase}/${b.dataset.p}/set`,'POST',{password:val('np2')});toast('Password changed')}}]}));
+  $$('[data-x]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox(`Delete ${b.dataset.n}? Their tools, stock, history and WhatsApp session are removed permanently.`,'Delete account',true)){await api(`${epBase}/${b.dataset.x}`,'DELETE');reload()}}));
+}
+
+/* ---------- vResellers (inside Reseller Admin panel) ---------- */
+async function vResellers(){
+  const [list,pl]=await Promise.all([api('/resellers'),api('/super/plans')]);
+  main(`<div class="pagehead"><div><h1>My Resellers</h1><span class="mut" style="font-size:13px">Add resellers — each reseller gets their own login, separate panel, and isolated WhatsApp bot.</span></div><button class="btn pri" id="nr">${ic('plus',18)} Add Reseller</button></div>${subBanner()}
+  ${list.length?`<div class="pgrid">${list.map(x=>accountCard(x,pl,vResellers,'/resellers',false)).join('')}</div>`:`<div class="card">${empty('users','No resellers yet','Click Add Reseller to create a new separate reseller account & WhatsApp bot.')}</div>`}`);
+  $('#nr').onclick=()=>{modal({title:'Add New Reseller',html:`<div class="grid2"><label class="field"><span>Full Name</span><input id="rn2" placeholder="e.g. Bilal Mobile"></label><label class="field"><span>WhatsApp No. (optional)</span><input id="rph2" inputmode="numeric" placeholder="923001234567"></label></div><div class="grid2"><label class="field"><span>Username</span><input id="ru2" autocapitalize="off"></label><label class="field"><span>Password</span><input id="rp2" type="text" placeholder="min 6 characters"></label></div>${planBody(pl,'r')}`,
+    actions:[{label:'Cancel'},{label:'Create Reseller',cls:'pri',fn:async()=>{await api('/resellers','POST',{name:val('rn2'),phone:val('rph2'),username:val('ru2'),password:val('rp2'),...planVal('r')});toast('Reseller created with separate panel & bot');vResellers()}}]});planBind('r')};
+  bindAccountActions(pl,vResellers,'/resellers',false);
+}
+
+/* ---------- vAdmins (Super Admin: Users, Resellers & Add Reseller) ---------- */
+let ufilter='all',usearch='';
+async function vAdmins(){
+  const [all,pl]=await Promise.all([api('/super/admins'),api('/super/plans')]);
+  const draw=()=>{
+    const q=usearch.trim().toLowerCase();
+    const list=all.filter(x=>{
+      if(ufilter==='user'&&x.role!=='user')return false;
+      if(ufilter==='reseller'&&!['admin','reseller'].includes(x.role))return false;
+      if(ufilter==='wa'&&x.wa?.state!=='connected')return false;
+      if(ufilter==='bad'&&x.running)return false;
+      return !q||x.username.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)||(x.phone||'').includes(q);
+    });
+    $('#ulist').innerHTML=list.length?`<div class="pgrid">${list.map(x=>accountCard(x,pl,vAdmins,'/super/admins',true)).join('')}</div>`:`<div class="card">${empty('users','No matching accounts','Try changing filters or add a new reseller / user.')}</div>`;
+    bindAccountActions(pl,vAdmins,'/super/admins',true);
+  };
+  main(`<div class="pagehead"><div><h1>Users & Resellers (${all.length})</h1><span class="mut" style="font-size:13px">Add resellers, manage self-registered users, inspect bot connections & history.</span></div><button class="btn pri" id="na">${ic('plus',18)} Add Reseller / User</button></div>
+  <div class="card" style="padding:14px">
+    <input class="inp" id="us" placeholder="Search by name, @username, or phone…" value="${esc(usearch)}" style="margin-bottom:10px">
+    <div class="chips" style="margin-bottom:0">${[['all',`All (${all.length})`],['user',`Users (${all.filter(x=>x.role==='user').length})`],['reseller',`Resellers (${all.filter(x=>['admin','reseller'].includes(x.role)).length})`],['wa',`Connected (${all.filter(x=>x.wa?.state==='connected').length})`],['bad',`Suspended/Expired (${all.filter(x=>!x.running).length})`]].map(c=>`<button type="button" class="chip ${ufilter===c[0]?'on':''}" data-uf="${c[0]}">${c[1]}</button>`).join('')}</div>
+  </div>
+  <div id="ulist"></div>`);
+  $('#na').onclick=()=>{modal({title:'Add Reseller / User',html:`<div class="grid2"><label class="field"><span>Full Name</span><input id="an"></label><label class="field"><span>WhatsApp No. (optional)</span><input id="aph" inputmode="numeric" placeholder="923001234567"></label></div>
+    <label class="field"><span>Account Role</span><select id="ar"><option value="admin">Reseller Admin (Separate Panel + Own Bot + Can Add Sub-Resellers)</option><option value="user">Customer User (Separate User Panel + Own Bot)</option></select></label>
+    <div class="grid2"><label class="field"><span>Username</span><input id="au" autocapitalize="off"></label><label class="field"><span>Password</span><input id="ap" type="text" placeholder="min 6 characters"></label></div>${planBody(pl,'a')}`,
+    actions:[{label:'Cancel'},{label:'Create Account',cls:'pri',fn:async()=>{await api('/super/admins','POST',{name:val('an'),phone:val('aph'),role:val('ar'),username:val('au'),password:val('ap'),...planVal('a')});toast('Account created with its own panel & bot');vAdmins()}}]});planBind('a')};
+  $$('[data-uf]').forEach(b=>b.onclick=()=>{ufilter=b.dataset.uf;$$('[data-uf]').forEach(x=>x.classList.toggle('on',x===b));draw()});
+  $('#us').oninput=e=>{usearch=e.target.value;draw()};
+  draw();
+}
+
+/* ---------- store & payments & plans ---------- */
 async function vProducts(){
   const list=await api('/products');
   const addTool=()=>modal({title:'New tool',html:`<label class="field"><span>Name</span><input id="pn" maxlength="80" placeholder="e.g. Unlock Tool – 1 Month"></label><div class="grid2"><label class="field"><span>Price (Rs)</span><input id="pp" type="number" inputmode="numeric" min="1"></label><label class="field"><span>Validity (days)</span><input id="pd" type="number" inputmode="numeric" min="0" placeholder="0 = no limit"></label></div><label class="field"><span>Description (optional)</span><input id="pdsc" maxlength="300"></label>`,
@@ -260,30 +481,15 @@ async function vPayments(){
   $$('[data-c]').forEach(b=>b.onclick=()=>copyText(b.dataset.c));
   $('#sv').onclick=()=>run(async()=>{await api('/gateway','POST',{jazzcash:{enabled:$('#je').checked,mode,merchantId:val('jid'),password:val('jp'),salt:val('js')},manual:val('mn')});toast('Payment settings saved');vPayments()});
 }
-const planOpts=pl=>pl.map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.days} days</option>`).join('')+'<option value="">Custom days…</option>';
-const planBody=(pl,pre)=>`<div class="grid2"><label class="field"><span>Plan</span><select id="${pre}pl">${planOpts(pl)}</select></label><label class="field" id="${pre}cw" style="display:none"><span>Days</span><input id="${pre}d" type="number" min="1" max="3650" inputmode="numeric"></label></div>`;
-const planVal=pre=>val(pre+'pl')?{planId:+val(pre+'pl')}:{days:val(pre+'d')};
-const planBind=pre=>{$('#'+pre+'pl').onchange=e=>$('#'+pre+'cw').style.display=e.target.value?'none':'block'};
-async function vAdmins(){
-  const [a,pl]=await Promise.all([api('/super/admins'),api('/super/plans')]);
-  main(`<div class="pagehead"><h1>Admins</h1><button class="btn pri" id="na">${ic('plus',18)} New admin</button></div>
-  ${a.length?`<div class="pgrid">${a.map(x=>{const d=daysLeft(x.expires_at),tone=!x.active?'bad':!x.running?'bad':d<=7?'warn':'ok';return `<div class="card"><div class="ch" style="margin-bottom:8px"><div><h2>${esc(x.name)}</h2><p class="sub">@${esc(x.username)}</p></div><span class="badge ${tone}">${!x.active?'Suspended':!x.running?'Expired':d+' days left'}</span></div>
-  <p class="mut" style="font-size:13px">${x.running?'Renews':'Ended'}: ${fd(x.expires_at)}<br>WhatsApp: ${esc(x.wa.state==='connected'?'+'+x.wa.number:x.wa.state==='closed'?'Reconnecting':x.wa.state)} · ${x.orders} orders · ${money(x.revenue)} sales</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri sm" data-e="${x.id}" data-n="${esc(x.name)}">Extend</button><button class="btn sm" data-t="${x.id}" data-v="${x.active?0:1}">${x.active?'Suspend':'Activate'}</button><button class="btn sm" data-p="${x.id}">Password</button><button class="btn danger sm" data-x="${x.id}" data-n="${esc(x.name)}">${ic('trash',15)}</button></div></div>`}).join('')}</div>`:`<div class="card">${empty('users','No admins yet','Create an admin and choose how long their panel is rented for.')}</div>`}`);
-  $('#na').onclick=()=>{modal({title:'New admin',html:`<label class="field"><span>Name</span><input id="an"></label><div class="grid2"><label class="field"><span>Username</span><input id="au" autocapitalize="off"></label><label class="field"><span>Password</span><input id="ap" type="text" placeholder="min 6 characters"></label></div>${planBody(pl,'a')}`,
-    actions:[{label:'Cancel'},{label:'Create admin',cls:'pri',fn:async()=>{await api('/super/admins','POST',{name:val('an'),username:val('au'),password:val('ap'),...planVal('a')});toast('Admin created');vAdmins()}}]});planBind('a')};
-  $$('[data-e]').forEach(b=>b.onclick=()=>{modal({title:'Extend · '+b.dataset.n,html:planBody(pl,'e')+'<p class="hint" style="margin-top:0">Days are added on top of the current expiry date.</p>',actions:[{label:'Cancel'},{label:'Extend',cls:'pri',fn:async()=>{await api(`/super/admins/${b.dataset.e}/extend`,'POST',planVal('e'));toast('Subscription extended');vAdmins()}}]});planBind('e')});
-  $$('[data-t]').forEach(b=>b.onclick=()=>run(async()=>{await api(`/super/admins/${b.dataset.t}/set`,'POST',{active:+b.dataset.v});vAdmins()}));
-  $$('[data-p]').forEach(b=>b.onclick=()=>modal({title:'Reset password',html:'<label class="field"><span>New password</span><input id="np2" type="text" placeholder="min 6 characters"></label>',actions:[{label:'Cancel'},{label:'Save',cls:'pri',fn:async()=>{await api(`/super/admins/${b.dataset.p}/set`,'POST',{password:val('np2')});toast('Password changed')}}]}));
-  $$('[data-x]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox(`Delete ${b.dataset.n}? Their tools, stock and orders are removed permanently and their WhatsApp is disconnected.`,'Delete admin',true)){await api('/super/admins/'+b.dataset.x,'DELETE');vAdmins()}}));
-}
 async function vPlans(){
   const pl=await api('/super/plans');
   main(`<div class="pagehead"><h1>Plans</h1></div><div class="card"><div class="list">${pl.map(p=>`<div class="row"><div class="l"><b>${esc(p.name)}</b><span class="mut" style="font-size:13px">${p.days} days${p.price?' · '+money(p.price):''}</span></div><button class="btn danger sm" data-x="${p.id}">${ic('trash',15)}</button></div>`).join('')||empty('layers','No plans','Add a plan below.')}</div></div>
   <div class="card"><h2 style="margin-bottom:12px">Add custom plan</h2><div class="grid3"><label class="field"><span>Name</span><input id="n" placeholder="e.g. 45 Days"></label><label class="field"><span>Days</span><input id="d" type="number" inputmode="numeric"></label><label class="field"><span>Price (Rs, optional)</span><input id="pr" type="number" inputmode="numeric"></label></div><button class="btn pri" id="a">${ic('plus',18)} Add plan</button></div>`);
   $('#a').onclick=()=>run(async()=>{await api('/super/plans','POST',{name:val('n'),days:val('d'),price:val('pr')});toast('Plan added');vPlans()});
-  $$('[data-x]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('Admins already on this plan are not affected.','Delete plan',true)){await api('/super/plans/'+b.dataset.x,'DELETE');vPlans()}}));
+  $$('[data-x]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('Users already on this plan are not affected.','Delete plan',true)){await api('/super/plans/'+b.dataset.x,'DELETE');vPlans()}}));
 }
+
+/* ---------- Bot App & Command Manager ---------- */
 let ccat='all',csearch='';
 async function vCommands(){
   const d=await api('/bot/settings');
@@ -306,7 +512,7 @@ async function vCommands(){
     }));
   };
   main(`<div class="pagehead"><h1>Bot App & Commands</h1><span class="badge ok">v${esc(me.version||'2.1.0')}</span></div>${subBanner()}
-  <div class="card"><div class="ch"><div><h2>Bot Behavior & Reaction</h2><p class="sub">Choose how the bot reacts before answering and how <code>${esc(d.prefix)}menu</code> looks.</p></div></div>
+  <div class="card"><div class="ch"><div><h2>Bot Behavior & Reaction</h2><p class="sub">Choose how your bot reacts before answering and how <code>${esc(d.prefix)}menu</code> looks.</p></div></div>
   <div class="grid3"><label class="field"><span>Command Prefix</span><input id="bp" maxlength="3" value="${esc(d.prefix)}"></label>
   <label class="field"><span>Bot Mode</span><select id="bm"><option value="public" ${d.mode!=='private'?'selected':''}>Public (everyone)</option><option value="private" ${d.mode==='private'?'selected':''}>Private (owner only)</option></select></label>
   <label class="field"><span>Menu Style</span><select id="bms"><option value="app" ${d.menuStyle==='app'?'selected':''}>App Launcher (1-6)</option><option value="full" ${d.menuStyle==='full'?'selected':''}>Full List</option><option value="native" ${d.menuStyle==='native'?'selected':''}>Interactive List (Mobile)</option></select></label></div>
@@ -314,7 +520,7 @@ async function vCommands(){
   <div class="chips" id="rch">${REACTS.map(r=>`<button type="button" class="chip ${d.react===r?'on':''}" data-re="${esc(r)}">${r==='off'?'Off':r}</button>`).join('')}</div>
   <label class="field"><span>Custom Reaction Emoji (or "off")</span><input id="bre" maxlength="8" value="${esc(d.react)}" placeholder="✅ or 🐍"></label>
   <button class="btn pri" id="bsv">Save Bot Settings</button></div>
-  <div class="card"><div class="ch"><div><h2>Group Auto-Guard (24/7)</h2><p class="sub">Automatically deletes restricted posts and mentions the violator + Admin in all groups where the bot is admin — never auto-kicks members.</p></div><label class="sw"><input type="checkbox" id="ge" ${d.guard?.enabled!==false?'checked':''}><span></span></label></div>
+  <div class="card"><div class="ch"><div><h2>Group Auto-Guard (24/7)</h2><p class="sub">Automatically deletes restricted posts and mentions the violator + Admin in all groups where your bot is admin — never auto-kicks members.</p></div><label class="sw"><input type="checkbox" id="ge" ${d.guard?.enabled!==false?'checked':''}><span></span></label></div>
   <div class="row" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0 12px"><div class="l"><b>Block WhatsApp Group & Channel Links</b><span class="mut" style="font-size:13px">Deletes only WhatsApp group invites, WhatsApp channel links & forwarded channel posts (no auto-kick). Normal websites & promo links are allowed.</span></div><label class="sw"><input type="checkbox" id="gl" ${d.guard?.links!==false?'checked':''}><span></span></label></div>
   <label class="field"><span>Blocked Spam Keywords — Auto-Delete & Alert Admin (comma separated)</span><input id="gk" value="${esc((d.guard?.keywords||[]).join(', '))}" placeholder="imei, patch, plugin"></label>
   <button class="btn pri" id="gsv">Save Auto-Guard</button></div>

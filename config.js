@@ -6,7 +6,7 @@ module.exports = {
   PREFIX: process.env.PREFIX || '.',
   OWNER_NUMBERS: (process.env.OWNER_NUMBERS || '').split(',').map(s => s.trim()).filter(Boolean),
   PORT: +process.env.PORT || 3000,
-  MAX_SESSIONS: +process.env.MAX_SESSIONS || 50,
+  MAX_SESSIONS: +process.env.MAX_SESSIONS || 100,
   // DATA_DIR may start with ~ (home folder), e.g. ~/ikickpro-data
   DATA_DIR: path.resolve((process.env.DATA_DIR || './data').replace(/^~(?=\/|$)/, os.homedir())),
   MODE: process.env.MODE || 'public',
