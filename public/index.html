@@ -138,7 +138,9 @@ function showLogin(){
   <button class="btn pri block" id="lg">Sign in</button></div></div>`;
   $('#lt').onclick=()=>{const p=$('#lp'),s=p.type==='password';p.type=s?'text':'password';$('#lt').textContent=s?'HIDE':'SHOW'};
   const go=()=>run(async()=>{const b=$('#lg');b.disabled=true;try{await api('/login','POST',{username:val('lu'),password:val('lp')});boot()}finally{b.disabled=false}});
-  $('#lg').onclick=go;$('#lp').onkeydown=e=>e.key==='Enter'&&go();$('#lu').onkeydown=e=>e.key==='Enter'&&$('#lp').focus();
+  $('#lg').onclick=go;
+  $('#lp').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+  $('#lu').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lp').focus()});
 }
 
 /* ---------- shell ---------- */
