@@ -1,118 +1,285 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>iKickPro Panel</title>
-<style>
-:root{--bg:#0f1115;--card:#181b22;--tx:#e8eaf0;--mut:#8b91a0;--ac:#25d366;--bd:#2a2f3a;--red:#e5484d;--amb:#f5a623}
-@media(prefers-color-scheme:light){:root{--bg:#f3f5f8;--card:#fff;--tx:#14171f;--mut:#667085;--bd:#dde2ea}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif}
-.wrap{max-width:900px;margin:0 auto;padding:14px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
-h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 10px}.mut{color:var(--mut);font-size:13px}
-input,select,textarea{width:100%;padding:10px;border-radius:9px;border:1px solid var(--bd);background:transparent;color:var(--tx);font:inherit;margin:4px 0 8px}
-select option{color:#000}
-button{padding:9px 14px;border:0;border-radius:9px;background:var(--ac);color:#06210f;font-weight:600;cursor:pointer;font:inherit;font-weight:600}
-button.s{background:transparent;border:1px solid var(--bd);color:var(--tx)}button.r{background:var(--red);color:#fff}button.sm{padding:5px 10px;font-size:13px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
-.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}.tabs button{background:transparent;border:1px solid var(--bd);color:var(--tx);white-space:nowrap}.tabs button.on{background:var(--ac);color:#06210f;border-color:var(--ac)}
-.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
-table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 6px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
-.tag{padding:2px 8px;border-radius:99px;font-size:12px;border:1px solid var(--bd)}.ok{color:var(--ac)}.bad{color:var(--red)}.warn{color:var(--amb)}
-.scroll{overflow-x:auto}.code{font:700 30px ui-monospace,monospace;letter-spacing:5px}
-img.qr{width:240px;background:#fff;padding:8px;border-radius:10px}
-#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;display:none;z-index:9}
-</style></head><body><div class="wrap" id="app"></div><div id="toast"></div>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e9f84">
+<title>iKickPro · Control Panel</title>
 <script>
-const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let me=null,tab='dash',timer=null;
-function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3200)}
-async function api(p,m='GET',b){const r=await fetch('/api'+p,{method:m,headers:b?{'Content-Type':'application/json'}:(m!=='GET'?{'Content-Type':'application/json'}:{}),body:b?JSON.stringify(b):(m!=='GET'?'{}':undefined)});
-  const j=await r.json().catch(()=>({}));if(r.status===401&&me){me=null;boot();}if(!r.ok){toast(j.error||'Error');throw new Error(j.error)}return j}
-const fd=ms=>ms?new Date(ms).toLocaleDateString('en-GB'):'-', left=ms=>Math.ceil((ms-Date.now())/864e5);
-const val=id=>document.getElementById(id).value;
+(function(){var t=localStorage.getItem('ikp_theme');if(!t)t=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';document.documentElement.dataset.theme=t})();
+</script>
+<style>
+:root{color-scheme:light;--bg:#f3f7f6;--sf:#fff;--sf2:#eff5f3;--tx:#10201c;--mut:#62756e;--bd:#e1eae6;--pri:#0e9f84;--pri2:#0a7d69;--soft:#e2f5ef;--red:#e5484d;--rsoft:#fdeaea;--amb:#b87500;--asoft:#fff3d6;--blue:#2f6fed;--bsoft:#e6eeff;--sh:0 1px 2px rgba(16,32,28,.05),0 10px 28px -14px rgba(16,32,28,.18);--r:18px}
+[data-theme=dark]{color-scheme:dark;--bg:#0a110f;--sf:#111b18;--sf2:#16231f;--tx:#e6f0ed;--mut:#8ba39b;--bd:#1f2f2a;--pri:#19b99a;--pri2:#14a086;--soft:#0e2a24;--rsoft:#2e1517;--amb:#f0b429;--asoft:#2c2410;--blue:#7aa2ff;--bsoft:#14213f;--sh:0 1px 2px rgba(0,0,0,.4),0 10px 28px -14px rgba(0,0,0,.7)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}button,input,select,textarea{font:inherit;color:inherit}
+.ic{flex:none;display:block}
+code{background:var(--sf2);padding:1px 7px;border-radius:6px;font:600 .88em ui-monospace,monospace}
 
-async function boot(){clearInterval(timer);try{me=await api('/me')}catch{return login()}shell()}
-function login(){$('#app').innerHTML=`<div class="card" style="max-width:360px;margin:12vh auto"><h1>⚡ iKickPro</h1><p class="mut">Panel login</p>
-<input id="u" placeholder="Username" autocapitalize="off"><input id="p" type="password" placeholder="Password"><button style="width:100%" id="lg">Login</button></div>`;
- const go=async()=>{try{await api('/login','POST',{username:val('u'),password:val('p')});boot()}catch{}};$('#lg').onclick=go;$('#p').onkeydown=e=>e.key==='Enter'&&go()}
+/* shell */
+.app{min-height:100vh}
+.side{display:none}
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--bd);padding-top:env(safe-area-inset-top)}
+.top-in{display:flex;align-items:center;gap:10px;padding:10px 16px;max-width:1080px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#19c3a0,#0a7d69);display:grid;place-items:center;color:#fff;box-shadow:0 6px 16px -6px var(--pri)}
+.brand b{display:block;font-size:17px;letter-spacing:-.2px;line-height:1.1}.brand small{color:var(--mut);font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;font-size:12px;font-weight:600;background:var(--sf2);color:var(--mut);border:1px solid var(--bd);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}.pill.ok{background:var(--soft);color:var(--pri2);border-color:transparent}.pill.ok .dot{background:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 25%,transparent)}
+.pill.warn{background:var(--asoft);color:var(--amb)}.pill.warn .dot{background:var(--amb)}.pill.bad{background:var(--rsoft);color:var(--red)}.pill.bad .dot{background:var(--red)}
+.iconbtn{width:38px;height:38px;border-radius:12px;border:1px solid var(--bd);background:var(--sf);display:grid;place-items:center;cursor:pointer;color:var(--tx);transition:.15s}.iconbtn:hover{border-color:var(--pri);color:var(--pri)}
+main{max-width:1080px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;background:var(--sf);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.bnav a,.side a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:12px;color:var(--mut);font-size:10.5px;font-weight:600;text-decoration:none;cursor:pointer}
+.bnav a.on{color:var(--pri);background:var(--soft)}
+@media(min-width:900px){
+ .app{display:grid;grid-template-columns:240px 1fr}
+ .side{display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;padding:20px 14px;border-right:1px solid var(--bd);background:var(--sf)}
+ .side .brand{padding:4px 8px 18px}.side a{flex:none;flex-direction:row;gap:12px;padding:11px 14px;font-size:14.5px}
+ .side a:hover{background:var(--sf2);color:var(--tx)}.side a.on{background:var(--soft);color:var(--pri2)}
+ .side .sp{flex:1}.bnav{display:none}main{padding-bottom:40px}.top .brand{display:none}.top-in{justify-content:flex-end}
+}
+
+/* ui */
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);box-shadow:var(--sh);padding:18px;margin-bottom:14px}
+.card h2{font-size:16px;letter-spacing:-.1px}.card .sub{color:var(--mut);font-size:13px;margin-top:2px}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.pagehead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 14px}.pagehead h1{font-size:22px;letter-spacing:-.4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border-radius:13px;border:1px solid var(--bd);background:var(--sf);cursor:pointer;font-weight:650;transition:.15s;text-decoration:none}
+.btn:hover{border-color:var(--pri);color:var(--pri)}.btn:active{transform:scale(.98)}.btn[disabled]{opacity:.55;pointer-events:none}
+.btn.pri{background:linear-gradient(135deg,var(--pri),var(--pri2));border-color:transparent;color:#fff;box-shadow:0 8px 18px -8px var(--pri)}.btn.pri:hover{color:#fff;filter:brightness(1.06)}
+.btn.danger{color:var(--red);background:var(--rsoft);border-color:transparent}.btn.danger:hover{color:var(--red);filter:brightness(.97)}
+.btn.sm{padding:7px 12px;font-size:13px;border-radius:10px}.btn.block{width:100%;padding:14px}
+.field{display:block;margin-bottom:12px}.field>span{display:block;font-size:12.5px;font-weight:650;color:var(--mut);margin-bottom:5px}
+.inp,.field input,.field select,.field textarea{width:100%;padding:12px 14px;border-radius:13px;border:1px solid var(--bd);background:var(--sf2);outline:none;transition:.15s}
+.field input:focus,.field select:focus,.field textarea:focus,.inp:focus{border-color:var(--pri);background:var(--sf);box-shadow:0 0 0 4px color-mix(in srgb,var(--pri) 16%,transparent)}
+.field textarea{resize:vertical;min-height:96px;font:13.5px/1.5 ui-monospace,monospace}.field small{color:var(--mut);font-size:12px;display:block;margin-top:4px}
+.grid2{display:grid;gap:12px}@media(min-width:640px){.grid2{grid-template-columns:1fr 1fr}.grid3{grid-template-columns:1fr 1fr 1fr}}.grid3{display:grid;gap:12px}
+.seg{display:flex;background:var(--sf2);border-radius:14px;padding:4px;gap:4px;margin-bottom:14px}.seg button{flex:1;border:0;background:none;padding:10px;border-radius:11px;font-weight:650;color:var(--mut);cursor:pointer}.seg button.on{background:var(--sf);color:var(--pri2);box-shadow:0 2px 8px -2px rgba(0,0,0,.15)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.chip{padding:8px 13px;border-radius:99px;border:1px solid var(--bd);background:var(--sf2);cursor:pointer;font-size:13px;font-weight:600;color:var(--mut)}.chip.on{background:var(--soft);border-color:var(--pri);color:var(--pri2)}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:650;background:var(--sf2);color:var(--mut)}
+.badge.ok{background:var(--soft);color:var(--pri2)}.badge.warn{background:var(--asoft);color:var(--amb)}.badge.bad{background:var(--rsoft);color:var(--red)}.badge.blue{background:var(--bsoft);color:var(--blue)}
+.mut{color:var(--mut)}.hint{color:var(--mut);font-size:13px;margin-top:10px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}@media(min-width:760px){.stats{grid-template-columns:repeat(4,1fr)}}
+.stat{display:flex;gap:12px;align-items:center;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:14px;box-shadow:var(--sh)}
+.si{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--soft);color:var(--pri2);flex:none}.si.b{background:var(--bsoft);color:var(--blue)}.si.a{background:var(--asoft);color:var(--amb)}.si.r{background:var(--rsoft);color:var(--red)}
+.sv{font-size:19px;font-weight:750;letter-spacing:-.3px;line-height:1.2}.sl{font-size:12px;color:var(--mut)}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;border-radius:14px;margin-bottom:14px;font-size:14px}.banner.bad{background:var(--rsoft);color:var(--red)}.banner.warn{background:var(--asoft);color:var(--amb)}
+.steps{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:10px}.steps li{display:flex;gap:12px;align-items:center;color:var(--mut);font-size:14px}.steps i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--pri2);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.codebox{border:2px dashed var(--pri);background:var(--soft);border-radius:16px;padding:18px;text-align:center}.codebox .c{font:800 34px ui-monospace,monospace;letter-spacing:5px;color:var(--pri2)}
+.qrbox{display:grid;place-items:center;padding:14px;background:#fff;border-radius:16px;border:1px solid var(--bd);width:max-content;max-width:100%;margin:0 auto}.qrbox img{width:240px;max-width:100%;display:block}
+.wa-ok{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.wa-ok .big{width:50px;height:50px;border-radius:16px;background:var(--soft);color:var(--pri);display:grid;place-items:center}.wa-ok>div:nth-child(2){flex:1;min-width:140px}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--bd);border-top-color:var(--pri);animation:sp .8s linear infinite;display:inline-block}@keyframes sp{to{transform:rotate(360deg)}}
+.phone{display:flex;align-items:center;gap:0;border:1px solid var(--bd);background:var(--sf2);border-radius:13px;overflow:hidden;margin-bottom:12px}.phone span{padding:0 12px;font-weight:700;color:var(--pri2);background:var(--soft);align-self:stretch;display:grid;place-items:center}.phone input{border:0;background:transparent;padding:13px 12px;flex:1;outline:none;min-width:0;font-size:16px}
+.list>.row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--bd);flex-wrap:wrap}.list>.row:last-child{border:0;padding-bottom:0}.row .l{min-width:0;flex:1 1 200px}.row .l b{display:block;overflow:hidden;text-overflow:ellipsis}.row .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pgrid{display:grid;gap:14px}@media(min-width:700px){.pgrid{grid-template-columns:1fr 1fr}}.pgrid .card{margin:0}
+.bar{height:7px;border-radius:9px;background:var(--sf2);overflow:hidden;margin:10px 0 6px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pri),#5fe0c4);border-radius:9px}
+.empty{text-align:center;padding:34px 10px;color:var(--mut)}.empty .ei{width:56px;height:56px;border-radius:18px;background:var(--sf2);display:grid;place-items:center;margin:0 auto 12px}
+.todo{display:flex;gap:12px;align-items:center;padding:10px 0;cursor:pointer}.todo .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--bd);display:grid;place-items:center;flex:none;color:#fff}.todo.done .ck{background:var(--pri);border-color:var(--pri)}.todo.done b{text-decoration:line-through;color:var(--mut)}
+.sw{position:relative;width:48px;height:28px;flex:none}.sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}.sw span{position:absolute;inset:0;border-radius:99px;background:var(--bd);transition:.2s}.sw span:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}.sw input:checked+span{background:var(--pri)}.sw input:checked+span:after{transform:translateX(20px)}
+.copy{display:flex;gap:8px;align-items:center;background:var(--sf2);border-radius:12px;padding:8px 8px 8px 12px;margin-top:8px;font:12.5px ui-monospace,monospace;word-break:break-all}.copy span{flex:1}
+.skel{border-radius:var(--r);height:110px;margin-bottom:14px;background:linear-gradient(100deg,var(--sf2) 30%,var(--sf) 50%,var(--sf2) 70%);background-size:300% 100%;animation:sh 1.2s infinite}@keyframes sh{to{background-position:-100% 0}}
+.mback{position:fixed;inset:0;z-index:60;background:rgba(5,12,10,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;animation:fi .15s}
+.modal{background:var(--sf);width:100%;max-width:480px;border-radius:22px 22px 0 0;max-height:92vh;overflow:auto;animation:up .2s;padding-bottom:env(safe-area-inset-bottom)}
+@media(min-width:640px){.mback{align-items:center;padding:20px}.modal{border-radius:22px}}
+.mh{display:flex;justify-content:space-between;align-items:center;padding:18px 20px 6px}.mh h3{font-size:18px}.mb{padding:10px 20px}.mf{display:flex;gap:10px;justify-content:flex-end;padding:8px 20px 20px}.mf .btn{flex:1}@media(min-width:640px){.mf .btn{flex:none}}
+@keyframes fi{from{opacity:0}}@keyframes up{from{transform:translateY(30px);opacity:0}}
+#toasts{position:fixed;top:calc(12px + env(safe-area-inset-top));left:0;right:0;z-index:80;display:grid;gap:8px;justify-items:center;pointer-events:none;padding:0 12px}
+.toast{background:var(--tx);color:var(--bg);padding:11px 16px;border-radius:13px;font-weight:600;font-size:14px;box-shadow:0 10px 30px -8px rgba(0,0,0,.4);animation:up .2s;max-width:420px;display:flex;gap:8px;align-items:center}.toast.err{background:var(--red);color:#fff}
+/* login */
+.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(900px 500px at 50% -10%,color-mix(in srgb,var(--pri) 22%,transparent),transparent),var(--bg)}
+.login .card{width:100%;max-width:400px;padding:28px}.login .logo{width:56px;height:56px;border-radius:18px;margin:0 auto 14px}.login h1{text-align:center;font-size:24px;letter-spacing:-.5px}.login p.mut{text-align:center;margin:4px 0 22px}
+.pw{position:relative}.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mut);padding:8px;cursor:pointer;font-weight:700;font-size:12px}
+</style>
+</head>
+<body>
+<div id="root"></div><div id="toasts"></div>
+<script>
+const P={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',receipt:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2 .8 3.5 2.6 3.5 5.7"/>',layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',logout:'<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/>',moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',plus:'<path d="M12 5v14M5 12h14"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',check:'<path d="m5 12 5 5L20 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4"/>',phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.01"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',wa:'<path d="M20 12a8 8 0 0 1-11.9 7L4 20l1.1-4A8 8 0 1 1 20 12z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 .8c-1-.5-2-1.500-2.500-2.500l.8-1-1-2z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'};
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ic=(n,s=18)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]||''}</svg>`;
+const money=n=>'Rs '+Number(n||0).toLocaleString('en-US');
+const fd=ms=>ms?new Date(ms).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'—';
+const daysLeft=ms=>Math.ceil((ms-Date.now())/864e5);
+const val=id=>{const e=document.getElementById(id);return e?e.value:''};
+let me=null,timers={},waMode='qr',waPrefix='92',waKey='',waTick=null;
+
+/* ---------- helpers ---------- */
+function toast(t,type='ok'){const e=document.createElement('div');e.className='toast '+(type==='err'?'err':'');e.innerHTML=(type==='err'?ic('alert',16):ic('check',16))+'<span>'+esc(t)+'</span>';$('#toasts').appendChild(e);setTimeout(()=>e.remove(),3400)}
+async function api(p,m='GET',b){
+  const o={method:m,headers:{}};if(m!=='GET'){o.headers['Content-Type']='application/json';o.body=JSON.stringify(b||{})}
+  const r=await fetch('/api'+p,o);let j={};try{j=await r.json()}catch{}
+  if(r.status===401&&me){me=null;showLogin();throw new Error('auth')}
+  if(!r.ok)throw new Error(j.error||'Something went wrong');
+  return j}
+const run=async fn=>{try{return await fn()}catch(e){if(e.message!=='auth')toast(e.message,'err')}};
+function modal({title,html,actions=[]}){
+  const el=document.createElement('div');el.className='mback';
+  el.innerHTML=`<div class="modal" role="dialog"><div class="mh"><h3>${esc(title)}</h3><button class="iconbtn" data-x aria-label="Close">${ic('x')}</button></div><div class="mb">${html}</div><div class="mf"></div></div>`;
+  const close=()=>{el.remove();document.removeEventListener('keydown',kd)};const kd=e=>e.key==='Escape'&&close();document.addEventListener('keydown',kd);
+  el.addEventListener('mousedown',e=>{if(e.target===el)close()});$('[data-x]',el).onclick=close;
+  actions.forEach(a=>{const b=document.createElement('button');b.className='btn '+(a.cls||'');b.textContent=a.label;b.onclick=async()=>{b.disabled=true;try{const r=await a.fn?.(close);if(r!==false&&!a.keep)close()}catch(e){if(e.message!=='auth')toast(e.message,'err')}b.disabled=false};$('.mf',el).appendChild(b)});
+  document.body.appendChild(el);const f=$('input,textarea,select',el);if(f&&!matchMedia('(max-width:640px)').matches)f.focus();return{close,el}}
+const confirmBox=(text,label='Confirm',danger=false)=>new Promise(res=>{let done=false;const m=modal({title:'Are you sure?',html:`<p class="mut">${esc(text)}</p>`,actions:[{label:'Cancel',fn:()=>{done=true;res(false)}},{label,cls:danger?'danger':'pri',fn:()=>{done=true;res(true)}}]});new MutationObserver(()=>{if(!document.body.contains(m.el)&&!done){done=true;res(false)}}).observe(document.body,{childList:true})});
+const copyText=t=>navigator.clipboard?.writeText(t).then(()=>toast('Copied'),()=>toast('Copy failed','err'));
+const empty=(icon,t,s)=>`<div class="empty"><div class="ei">${ic(icon,26)}</div><b style="color:var(--tx)">${esc(t)}</b><p>${esc(s||'')}</p></div>`;
+const skel=n=>Array.from({length:n},()=>'<div class="skel"></div>').join('');
+const main=h=>{const m=$('#main');if(m)m.innerHTML=h};
+
+/* ---------- login ---------- */
+function showLogin(){
+  Object.values(timers).forEach(clearInterval);timers={};
+  $('#root').innerHTML=`<div class="login"><div class="card"><div class="logo">${ic('bolt',28)}</div><h1>iKickPro</h1><p class="mut">Sign in to your control panel</p>
+  <label class="field"><span>Username</span><input id="lu" autocapitalize="off" autocomplete="username"></label>
+  <label class="field"><span>Password</span><div class="pw"><input id="lp" type="password" autocomplete="current-password"><button type="button" id="lt">SHOW</button></div></label>
+  <button class="btn pri block" id="lg">Sign in</button></div></div>`;
+  $('#lt').onclick=()=>{const p=$('#lp'),s=p.type==='password';p.type=s?'text':'password';$('#lt').textContent=s?'HIDE':'SHOW'};
+  const go=()=>run(async()=>{const b=$('#lg');b.disabled=true;try{await api('/login','POST',{username:val('lu'),password:val('lp')});boot()}finally{b.disabled=false}});
+  $('#lg').onclick=go;$('#lp').onkeydown=e=>e.key==='Enter'&&go();$('#lu').onkeydown=e=>e.key==='Enter'&&$('#lp').focus();
+}
+
+/* ---------- shell ---------- */
+const NAV=[['home','Home','home'],['products','Tools','box'],['orders','Orders','receipt'],['payments','Payments','wallet']];
+const SNAV=[['admins','Admins','users'],['plans','Plans','layers']];
+function navItems(){return me.role==='super'?[...NAV,...SNAV]:NAV}
 function shell(){
- const t=[['dash','Dashboard'],['prod','Products'],['ord','Orders'],['pay','Payments']];
- if(me.role==='super')t.push(['adm','Admins'],['plan','Plans']);
- const sub=me.role==='super'?'<span class="tag ok">Super Admin</span>':me.running?`<span class="tag ok">Active · ${left(me.expires_at)} din baqi (${fd(me.expires_at)})</span>`:'<span class="tag bad">Subscription khatam / band</span>';
- $('#app').innerHTML=`<div class="top"><div><h1>⚡ iKickPro</h1><span class="mut">${esc(me.name)} (@${esc(me.username)})</span></div><div>${sub} <button class="s sm" id="so">Logout</button></div></div>
- <div class="tabs">${t.map(x=>`<button data-t="${x[0]}" class="${x[0]===tab?'on':''}">${x[1]}</button>`).join('')}</div><div id="view"></div>`;
- $('#so').onclick=async()=>{await api('/signout','POST');me=null;login()};
- document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;shell()});
- clearInterval(timer);({dash,prod,ord,pay:payv,adm,plan})[tab]();
+  const items=navItems(),link=i=>`<a data-r="${i[0]}" href="#/${i[0]}">${ic(i[2],20)}<span>${i[1]}</span></a>`;
+  const dark=document.documentElement.dataset.theme==='dark';
+  $('#root').innerHTML=`<div class="app"><aside class="side"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>iKickPro</b><small>Rental Store</small></div></div>${items.map(link).join('')}<div class="sp"></div><a id="lo2">${ic('logout',20)}<span>Sign out</span></a></aside>
+  <div><header class="top"><div class="top-in"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>iKickPro</b><small>${esc(me.name)}</small></div></div>
+  <span class="pill" id="wpill"><i class="dot"></i><span>WhatsApp</span></span><button class="iconbtn" id="th" aria-label="Toggle theme">${ic(dark?'sun':'moon')}</button><button class="iconbtn" id="lo" aria-label="Sign out">${ic('logout')}</button></div></header>
+  <main id="main"></main></div><nav class="bnav">${items.map(link).join('')}</nav></div>`;
+  const out=()=>run(async()=>{await api('/signout','POST');me=null;showLogin()});$('#lo').onclick=out;$('#lo2').onclick=out;
+  $('#th').onclick=()=>{const d=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=d;localStorage.setItem('ikp_theme',d);$('#th').innerHTML=ic(d==='dark'?'sun':'moon')};
+  const pill=async()=>{try{setPill(await api('/wa/status'))}catch{}};pill();timers.pill=setInterval(pill,10000);
+  render();
 }
-// ---------- Dashboard: WhatsApp link ----------
-async function dash(){
- $('#view').innerHTML=`<div class="card"><h2>WhatsApp Bot</h2><div id="wa"></div></div>
- <div class="card"><h2>Kaise kaam karta hai</h2><p class="mut">1) WhatsApp connect karein 2) Products mein tool + stock (username:password) daalein 3) Payments mein JazzCash ya manual number set karein. Customer WhatsApp par <b>.store</b> likh kar kharidta hai; payment verify hote hi account usay mil jata hai.</p></div>`;
- const draw=async()=>{const s=await api('/wa/status'),o=$('#wa');if(!o)return clearInterval(timer);
-  if(s.state==='connected'){o.innerHTML=`<p class="ok"><b>✅ Connected</b> +${esc(s.number)}</p><p class="mut">Kisi bhi chat mein <b>.menu</b> likhein.</p><button class="r sm" id="x">Disconnect</button>`;$('#x').onclick=async()=>{if(confirm('Disconnect?')){await api('/wa/logout','POST');dash()}}}
-  else if(s.state==='qr')o.innerHTML=`<img class="qr" src="${s.qr}"><p class="mut">WhatsApp → Linked Devices → Link a Device → scan</p>`;
-  else if(s.state==='pairing')o.innerHTML=`<div class="code">${esc(s.code)}</div><p class="mut">WhatsApp → Linked Devices → Link a Device → <b>Link with phone number instead</b></p>`;
-  else if(s.state==='connecting')o.textContent='Connecting...';
-  else o.innerHTML=`<div class="row"><div><button id="q">QR Code se connect</button></div><div><input id="ph" placeholder="923001234567" inputmode="numeric"><button class="s" id="c">Pairing code lo</button></div></div>`,
-   $('#q').onclick=async()=>{await api('/wa/connect','POST',{});poll()},$('#c').onclick=async()=>{await api('/wa/connect','POST',{phone:val('ph')});poll()}};
- const poll=()=>{clearInterval(timer);timer=setInterval(draw,2000);draw()};poll();
+function setPill(s){const p=$('#wpill');if(!p)return;const m={connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting']}[s.state]||['bad','Not linked'];p.className='pill '+m[0];p.lastChild.textContent='WhatsApp · '+m[1]}
+const views={home:vHome,products:vProducts,orders:vOrders,payments:vPayments,admins:vAdmins,plans:vPlans};
+function render(){
+  const r=(location.hash.replace('#/','')||'home'),ok=navItems().some(i=>i[0]===r)?r:'home';
+  clearInterval(timers.wa);$$('[data-r]').forEach(a=>a.classList.toggle('on',a.dataset.r===ok));
+  main(skel(3));window.scrollTo(0,0);run(views[ok]);
 }
-// ---------- Products ----------
-async function prod(){
- const list=await api('/products');
- $('#view').innerHTML=`<div class="card"><h2>Naya tool</h2><div class="row"><input id="pn" placeholder="Tool ka naam"><input id="pp" type="number" placeholder="Price (Rs)"><input id="pd" type="number" placeholder="Validity (din), 0 = unlimited"></div><input id="pdsc" placeholder="Description (optional)"><button id="pa">Add Tool</button></div>
- ${list.map(p=>`<div class="card"><h2>#${p.id} ${esc(p.name)} <span class="mut">Rs ${p.price}${p.days?' / '+p.days+' din':''}</span></h2><p class="mut">Stock: <b class="${p.stock?'ok':'bad'}">${p.stock}</b> · Sold: ${p.sold}</p>
- <textarea id="st${p.id}" rows="3" placeholder="Har line mein ek account:  username:password"></textarea><button class="sm" data-s="${p.id}">Add stock</button> <button class="r sm" data-d="${p.id}">Delete tool</button></div>`).join('')||'<p class="mut">Abhi koi tool nahi.</p>'}`;
- $('#pa').onclick=async()=>{await api('/products','POST',{name:val('pn'),price:val('pp'),days:val('pd'),description:val('pdsc')});toast('Add ho gaya');prod()};
- document.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const r=await api('/products/'+b.dataset.s+'/stock','POST',{text:val('st'+b.dataset.s)});toast(r.added+' accounts add hue');prod()});
- document.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(confirm('Delete?')){await api('/products/'+b.dataset.d,'DELETE');prod()}});
+addEventListener('hashchange',()=>me&&render());
+async function boot(){try{me=await api('/me')}catch{return showLogin()}shell()}
+const subBanner=()=>{if(me.role==='super')return'';if(!me.running)return`<div class="banner bad">${ic('alert')}<div><b>Account paused.</b><br>Your subscription has ended or the account is suspended. The bot is not answering customers. Contact your provider to renew.</div></div>`;const d=daysLeft(me.expires_at);return d<=7?`<div class="banner warn">${ic('clock')}<div><b>${d<=0?'Expires today':d+' day'+(d>1?'s':'')+' left.'}</b><br>Renew soon so your bot keeps answering customers.</div></div>`:''};
+
+/* ---------- WhatsApp connect card ---------- */
+const COUNTRIES=[['92','🇵🇰 +92'],['91','🇮🇳 +91'],['880','🇧🇩 +880'],['971','🇦🇪 +971'],['966','🇸🇦 +966'],['44','🇬🇧 +44'],['1','🇺🇸 +1']];
+const STEPS=(code)=>`<ul class="steps"><li><i>1</i>Open WhatsApp → Settings → Linked Devices</li><li><i>2</i>Tap “Link a device”${code?' → “Link with phone number instead”':''}</li><li><i>3</i>${code?'Enter the code shown above':'Scan this QR code'}</li></ul>`;
+function fullNumber(){const raw=val('wph').replace(/\D/g,'');if(!raw)return'';return raw.startsWith(waPrefix)&&raw.length>waPrefix.length+6?raw:waPrefix+raw.replace(/^0+/,'')}
+function drawWA(s){
+  const el=$('#wa');if(!el)return;let h='';
+  if(s.state==='connected')h=`<div class="wa-ok"><div class="big">${ic('check',26)}</div><div><b style="font-size:17px">Connected</b><div class="mut">+${esc(s.number)}</div></div><button class="btn danger sm" id="wOff">Disconnect</button></div><p class="hint">Send <code>.menu</code> from any chat to see all commands, and <code>.store</code> to show your tools.</p>`;
+  else if(s.state==='qr')h=`<div class="qrbox"><img alt="QR code" src="${esc(s.qr)}"></div>${STEPS(false)}<button class="btn sm" id="wCancel" style="margin-top:16px">Cancel</button>`;
+  else if(s.state==='pairing'){const c=String(s.code||'');h=`<div class="codebox"><div class="mut" style="font-size:12px;font-weight:700;letter-spacing:.08em">YOUR PAIRING CODE</div><div class="c">${esc(c.slice(0,4)+'-'+c.slice(4))}</div><button class="btn sm" id="wCopy" style="margin-top:10px">${ic('copy',15)} Copy code</button></div>${STEPS(true)}<button class="btn sm" id="wCancel" style="margin-top:16px">Cancel</button>`}
+  else if(s.state==='connecting'||s.state==='closed')h=`<div class="wa-ok"><span class="spin"></span><div><b>${s.state==='closed'?'Reconnecting…':'Connecting…'}</b><div class="mut" style="font-size:13px">This usually takes a few seconds.</div></div><button class="btn sm" id="wCancel">Reset</button></div>`;
+  else h=`<div class="seg"><button data-m="qr" class="${waMode==='qr'?'on':''}">${ic('qr',16)} QR Code</button><button data-m="code" class="${waMode==='code'?'on':''}">${ic('phone',16)} Pairing Code</button></div>`+
+    (waMode==='code'?`<div class="chips">${COUNTRIES.map(c=>`<button class="chip ${c[0]===waPrefix?'on':''}" data-p="${c[0]}">${c[1]}</button>`).join('')}</div><div class="phone"><span>+${waPrefix}</span><input id="wph" inputmode="numeric" placeholder="3001234567" autocomplete="tel-national"></div>`:'')+
+    `<button class="btn pri block" id="wGo">${waMode==='qr'?ic('qr',18)+' Get QR Code':ic('phone',18)+' Get Pairing Code'}</button>${s.error?`<p class="hint" style="color:var(--red)">${esc(s.error)}</p>`:''}`;
+  el.innerHTML=h;
+  $$('[data-m]',el).forEach(b=>b.onclick=()=>{waMode=b.dataset.m;waKey='';drawWA(s)});
+  $$('[data-p]',el).forEach(b=>b.onclick=()=>{const v=val('wph');waPrefix=b.dataset.p;waKey='';drawWA(s);if($('#wph'))$('#wph').value=v});
+  const go=$('#wGo');if(go)go.onclick=()=>run(async()=>{let phone='';if(waMode==='code'){phone=fullNumber();if(phone.length<8)throw new Error('Enter your WhatsApp number');}go.disabled=true;try{await api('/wa/connect','POST',phone?{phone}:{})}catch(e){go.disabled=false;throw e}waKey='';waTick&&waTick()});
+  const off=$('#wOff');if(off)off.onclick=()=>run(async()=>{if(await confirmBox('The bot will stop answering until you link WhatsApp again.','Disconnect',true)){await api('/wa/logout','POST');waKey='';waTick&&waTick()}});
+  const cn=$('#wCancel');if(cn)cn.onclick=()=>run(async()=>{await api('/wa/logout','POST');waKey='';waTick&&waTick()});
+  const cp=$('#wCopy');if(cp)cp.onclick=()=>copyText(s.code);
 }
-// ---------- Orders ----------
-async function ord(){
- const o=await api('/orders'),c={delivered:'ok',failed:'bad',rejected:'bad',review:'warn',paid:'warn',pending:'mut'};
- $('#view').innerHTML=`<div class="card scroll"><table><tr><th>Order</th><th>Tool</th><th>Customer</th><th>Rs</th><th>Via</th><th>TID</th><th>Status</th><th></th></tr>
- ${o.map(x=>`<tr><td>${esc(x.id)}<br><span class="mut">${fd(x.created)}</span></td><td>${esc(x.product)}</td><td>+${esc(x.customer)}</td><td>${x.amount}</td><td>${esc(x.provider)}</td><td>${esc(x.txn||'')}</td><td class="${c[x.status]||''}">${esc(x.status)}${x.note?'<br><span class="mut">'+esc(x.note)+'</span>':''}</td>
- <td>${['pending','review','paid','failed'].includes(x.status)?`<button class="sm" data-a="${x.id}">Approve</button> <button class="r sm" data-r="${x.id}">Reject</button>`:''}</td></tr>`).join('')||'<tr><td colspan=8 class="mut">Koi order nahi</td></tr>'}</table></div>`;
- document.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{if(confirm('Payment pakki hai? Account customer ko chala jayega.')){const r=await api('/orders/'+b.dataset.a+'/approve','POST');toast(r.result);ord()}});
- document.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{await api('/orders/'+b.dataset.r+'/reject','POST');ord()});
+function initWA(){
+  clearInterval(timers.wa);waKey='';
+  waTick=async()=>{if(!$('#wa'))return clearInterval(timers.wa);let s;try{s=await api('/wa/status')}catch{return}setPill(s);const k=JSON.stringify([s.state,s.qr,s.code,s.number,s.error]);if(k!==waKey){waKey=k;drawWA(s)}};
+  waTick();timers.wa=setInterval(waTick,2500);
 }
-// ---------- Payment gateway settings ----------
-async function payv(){
- const g=await api('/gateway'),j=g.jazzcash;
- $('#view').innerHTML=`<div class="card"><h2>JazzCash (live verification)</h2><p class="mut">JazzCash merchant account se Merchant ID, Password aur Integrity Salt milte hain. Customer link par pay karta hai, JazzCash signed response bhejta hai, signature verify hote hi account auto-deliver ho jata hai.</p>
- <label><input type="checkbox" id="je" style="width:auto" ${j.enabled?'checked':''}> Enable</label>
- <select id="jm"><option value="sandbox" ${j.mode!=='live'?'selected':''}>Sandbox (testing)</option><option value="live" ${j.mode==='live'?'selected':''}>Live</option></select>
- <input id="jid" placeholder="Merchant ID" value="${esc(j.merchantId)}"><input id="jp" type="password" placeholder="${j.hasPassword?'Password (saved — naya likhne par badlega)':'Password'}"><input id="js" type="password" placeholder="${j.hasSalt?'Integrity Salt (saved — naya likhne par badlega)':'Integrity Salt'}">
- <p class="mut">JazzCash portal mein Return URL aur IPN URL yeh set karein:<br><b>${esc(g.returnUrl||'PUBLIC_URL .env mein set karein')}</b><br><b>${esc(g.ipnUrl||'')}</b></p></div>
- <div class="card"><h2>Manual payment (Easypaisa / JazzCash / SadaPay / NayaPay / Bank)</h2><p class="mut">Jo account number customer ko dikhana hai. Customer pay karke <b>.paid ORDER TID</b> likhta hai, aap ko WhatsApp aur Orders mein request aati hai, aap Approve karte hain.</p>
- <textarea id="mn" rows="4" placeholder="Easypaisa: 03xx-xxxxxxx (Name)&#10;SadaPay: 03xx-xxxxxxx">${esc(g.manual)}</textarea></div><button id="sv">Save</button>`;
- $('#sv').onclick=async()=>{await api('/gateway','POST',{jazzcash:{enabled:$('#je').checked,mode:val('jm'),merchantId:val('jid'),password:val('jp'),salt:val('js')},manual:val('mn')});toast('Save ho gaya');payv()};
+
+/* ---------- views ---------- */
+const STATUS={delivered:['ok','Delivered'],review:['warn','Needs approval'],paid:['warn','Paid · no stock'],pending:['','Awaiting payment'],failed:['bad','Failed'],rejected:['bad','Rejected']};
+const stat=(icon,tone,v,l)=>`<div class="stat"><div class="si ${tone}">${ic(icon,20)}</div><div><div class="sv">${v}</div><div class="sl">${l}</div></div></div>`;
+function orderRow(o,acts){
+  const st=STATUS[o.status]||['',o.status],can=['pending','review','paid','failed'].includes(o.status);
+  return `<div class="row"><div class="l"><b>${esc(o.product)} <span class="mut" style="font-weight:500">· ${esc(o.id)}</span></b><span class="mut" style="font-size:13px">+${esc(o.customer)} · ${esc(o.provider||'')} · ${fd(o.created)}${o.txn?' · TID '+esc(o.txn):''}${o.cred?' · '+esc(o.cred):''}</span>${o.note?`<div class="mut" style="font-size:12px">${esc(o.note)}</div>`:''}</div>
+  <div class="r"><b>${money(o.amount)}</b><span class="badge ${st[0]}">${st[1]}</span>${acts&&can?`<button class="btn pri sm" data-a="${esc(o.id)}">Approve</button><button class="btn danger sm" data-r="${esc(o.id)}">Reject</button>`:''}</div></div>`}
+function bindOrders(reload){
+  $$('[data-a]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('Only approve after you have confirmed the money in your account. The login details will be sent to the customer right away.','Approve & deliver')){const r=await api('/orders/'+b.dataset.a+'/approve','POST');toast(r.result);reload()}}));
+  $$('[data-r]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('The customer will be told the payment was not verified.','Reject',true)){await api('/orders/'+b.dataset.r+'/reject','POST');reload()}}));
 }
-// ---------- Super admin: rent panels ----------
-async function adm(){
- const [a,pl]=await Promise.all([api('/super/admins'),api('/super/plans')]);
- const opts=pl.map(p=>`<option value="${p.id}">${esc(p.name)} (${p.days} din)</option>`).join('')+'<option value="">Custom din...</option>';
- $('#view').innerHTML=`<div class="card"><h2>Naya admin (panel rent par)</h2><div class="row"><input id="an" placeholder="Naam"><input id="au" placeholder="Username" autocapitalize="off"><input id="ap" placeholder="Password (6+)"></div>
- <div class="row"><select id="apl">${opts}</select><input id="ad" type="number" placeholder="Custom din" style="display:none"></div><button id="ac">Create</button></div>
- ${a.map(x=>`<div class="card"><h2>${esc(x.name)} <span class="mut">@${esc(x.username)}</span></h2>
- <p class="mut">${x.running?`<span class="ok">Active</span> · ${left(x.expires_at)} din baqi (${fd(x.expires_at)})`:`<span class="bad">${x.active?'Expired '+fd(x.expires_at):'Suspended'}</span>`} · WhatsApp: ${esc(x.wa.state)}${x.wa.number?' +'+esc(x.wa.number):''} · Orders ${x.orders} · Revenue Rs ${x.revenue}</p>
- <div class="row"><select id="ep${x.id}">${opts}</select><input id="ed${x.id}" type="number" placeholder="Custom din" style="display:none"><button class="sm" data-e="${x.id}">Extend</button></div>
- <button class="s sm" data-t="${x.id}" data-v="${x.active?0:1}">${x.active?'Suspend':'Activate'}</button> <button class="s sm" data-p="${x.id}">Password reset</button> <button class="r sm" data-x="${x.id}">Delete</button></div>`).join('')||'<p class="mut">Abhi koi admin nahi.</p>'}`;
- const tog=(s,d)=>{$(s).onchange=e=>$(d).style.display=e.target.value?'none':'block'};tog('#apl','#ad');a.forEach(x=>tog('#ep'+x.id,'#ed'+x.id));
- const pd=(s,d)=>val(s)?{planId:+val(s)}:{days:val(d)};
- $('#ac').onclick=async()=>{await api('/super/admins','POST',{name:val('an'),username:val('au'),password:val('ap'),...pd('apl','ad')});toast('Admin ban gaya');adm()};
- document.querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{const i=b.dataset.e;await api(`/super/admins/${i}/extend`,'POST',pd('ep'+i,'ed'+i));toast('Subscription barh gayi');adm()});
- document.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{await api(`/super/admins/${b.dataset.t}/set`,'POST',{active:+b.dataset.v});adm()});
- document.querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>{const p=prompt('Naya password (6+)');if(p){await api(`/super/admins/${b.dataset.p}/set`,'POST',{password:p});toast('Password badal gaya')}});
- document.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(confirm('Admin, uske products, orders sab delete ho jayenge. Pakka?')){await api('/super/admins/'+b.dataset.x,'DELETE');adm()}});
+async function vHome(){
+  const [st,g,prods,orders]=await Promise.all([api('/stats'),api('/gateway'),api('/products'),api('/orders')]);
+  const hasPay=(g.jazzcash.enabled&&g.jazzcash.merchantId&&g.jazzcash.hasSalt)||!!g.manual;
+  const todo=[['Link your WhatsApp',$('#wpill')?.classList.contains('ok'),'home'],['Add your first tool',prods.length>0,'products'],['Upload account stock',st.stock>0,'products'],['Set a payment method',hasPay,'payments']];
+  const pf=st.platform;
+  main(`<div class="pagehead"><h1>Hello, ${esc(me.name.split(' ')[0])} 👋</h1>${me.role==='super'?'<span class="badge ok">Super Admin</span>':me.running?`<span class="badge ok">${daysLeft(me.expires_at)} days left</span>`:''}</div>${subBanner()}
+  <div class="card"><div class="ch"><div><h2>WhatsApp Bot</h2><p class="sub">Link your own WhatsApp number to run the store.</p></div></div><div id="wa"><div class="skel" style="height:90px;margin:0"></div></div></div>
+  ${pf?`<div class="stats">${stat('users','b',pf.running+' / '+pf.admins,'Active admins')}${stat('clock','a',pf.expiring,'Expiring in 7 days')}${stat('chart','',money(pf.revenue),'Platform sales')}${stat('alert','r',pf.admins-pf.running,'Expired / paused')}</div>`:''}
+  <div class="stats">${stat('chart','',money(st.revenue30),'Sales · 30 days')}${stat('receipt','b',st.orders,'Total orders')}${stat('alert','a',st.needs,'Need approval')}${stat('box','',st.stock,'Accounts in stock')}</div>
+  ${todo.every(t=>t[1])?'':`<div class="card"><h2>Get started</h2><p class="sub" style="margin-bottom:6px">Finish these steps to start selling.</p>${todo.map(t=>`<div class="todo ${t[1]?'done':''}" onclick="location.hash='#/${t[2]}'"><span class="ck">${t[1]?ic('check',14):''}</span><b>${t[0]}</b></div>`).join('')}</div>`}
+  <div class="card"><div class="ch"><h2>Recent orders</h2><a class="btn sm" href="#/orders">View all</a></div><div class="list">${orders.slice(0,5).map(o=>orderRow(o,false)).join('')||empty('receipt','No orders yet','Orders appear here when customers buy on WhatsApp.')}</div></div>`);
+  initWA();
 }
-async function plan(){
- const pl=await api('/super/plans');
- $('#view').innerHTML=`<div class="card"><h2>Subscription plans</h2><table>${pl.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.days} din</td><td>Rs ${p.price}</td><td><button class="r sm" data-x="${p.id}">Delete</button></td></tr>`).join('')}</table></div>
- <div class="card"><h2>Custom plan add karein</h2><div class="row"><input id="n" placeholder="Naam (e.g. 45 Days)"><input id="d" type="number" placeholder="Din"><input id="pr" type="number" placeholder="Price (reference)"></div><button id="a">Add Plan</button></div>`;
- $('#a').onclick=async()=>{await api('/super/plans','POST',{name:val('n'),days:val('d'),price:val('pr')});plan()};
- document.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{await api('/super/plans/'+b.dataset.x,'DELETE');plan()});
+async function vProducts(){
+  const list=await api('/products');
+  const addTool=()=>modal({title:'New tool',html:`<label class="field"><span>Name</span><input id="pn" maxlength="80" placeholder="e.g. Unlock Tool – 1 Month"></label><div class="grid2"><label class="field"><span>Price (Rs)</span><input id="pp" type="number" inputmode="numeric" min="1"></label><label class="field"><span>Validity (days)</span><input id="pd" type="number" inputmode="numeric" min="0" placeholder="0 = no limit"></label></div><label class="field"><span>Description (optional)</span><input id="pdsc" maxlength="300"></label>`,
+    actions:[{label:'Cancel'},{label:'Add tool',cls:'pri',fn:async()=>{await api('/products','POST',{name:val('pn'),price:val('pp'),days:val('pd'),description:val('pdsc')});toast('Tool added');vProducts();}}]});
+  main(`<div class="pagehead"><h1>Tools</h1><button class="btn pri" id="np">${ic('plus',18)} Add tool</button></div>${subBanner()}
+  ${list.length?`<div class="pgrid">${list.map(p=>{const tot=p.stock+p.sold,pct=tot?Math.round(p.stock/tot*100):0;return `<div class="card"><div class="ch" style="margin-bottom:6px"><div><h2>${esc(p.name)}</h2><p class="sub">#${p.id} · ${money(p.price)}${p.days?' / '+p.days+' days':''}</p></div><span class="badge ${p.stock?'ok':'bad'}">${p.stock?p.stock+' in stock':'Out of stock'}</span></div>${p.description?`<p class="mut" style="font-size:13px">${esc(p.description)}</p>`:''}<div class="bar"><i style="width:${pct}%"></i></div><p class="mut" style="font-size:12.5px">${p.sold} sold · ${p.stock} available</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri sm" data-s="${p.id}" data-n="${esc(p.name)}">${ic('plus',15)} Add stock</button><button class="btn danger sm" data-d="${p.id}">${ic('trash',15)}</button></div></div>`}).join('')}</div>`:`<div class="card">${empty('box','No tools yet','Add the tools you rent out, then upload their account logins as stock.')}</div>`}`);
+  $('#np').onclick=addTool;
+  $$('[data-s]').forEach(b=>b.onclick=()=>{const id=b.dataset.s;modal({title:'Add stock · '+b.dataset.n,html:`<label class="field"><span>One account per line</span><textarea id="stx" placeholder="username:password&#10;username2:password2"></textarea><small id="scnt">0 valid lines</small></label>`,
+    actions:[{label:'Cancel'},{label:'Add stock',cls:'pri',fn:async()=>{const r=await api('/products/'+id+'/stock','POST',{text:val('stx')});if(!r.added){toast('No valid lines found','err');return false}toast(r.added+' accounts added');vProducts()}}]});
+    $('#stx').oninput=()=>{const n=val('stx').split('\n').filter(l=>{const i=l.indexOf(':');return i>0&&i<l.length-1}).length;$('#scnt').textContent=n+' valid line'+(n===1?'':'s')}});
+  $$('[data-d]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('The tool will be removed from your store. Past orders stay in your history.','Delete tool',true)){await api('/products/'+b.dataset.d,'DELETE');vProducts()}}));
+}
+let ofilter='all';
+async function vOrders(){
+  const all=await api('/orders');
+  const f=ofilter==='need'?all.filter(o=>['review','paid'].includes(o.status)):ofilter==='done'?all.filter(o=>o.status==='delivered'):all;
+  main(`<div class="pagehead"><h1>Orders</h1></div>${subBanner()}<div class="chips">${[['all','All'],['need','Needs action'],['done','Delivered']].map(c=>`<button class="chip ${ofilter===c[0]?'on':''}" data-f="${c[0]}">${c[1]}</button>`).join('')}</div>
+  <div class="card"><div class="list">${f.map(o=>orderRow(o,true)).join('')||empty('receipt','Nothing here','Orders will show up when customers start buying.')}</div></div>`);
+  $$('[data-f]').forEach(b=>b.onclick=()=>{ofilter=b.dataset.f;vOrders()});bindOrders(vOrders);
+}
+async function vPayments(){
+  const g=await api('/gateway'),j=g.jazzcash;
+  const url=(l,v)=>v?`<div class="mut" style="font-size:12.5px;margin-top:10px;font-weight:600">${l}</div><div class="copy"><span>${esc(v)}</span><button class="btn sm" data-c="${esc(v)}">${ic('copy',14)}</button></div>`:'';
+  main(`<div class="pagehead"><h1>Payments</h1></div>${subBanner()}
+  <div class="card"><div class="ch"><div><h2>JazzCash · automatic</h2><p class="sub">Customers pay on JazzCash and the login is delivered the moment the signed payment confirmation is verified.</p></div><label class="sw"><input type="checkbox" id="je" ${j.enabled?'checked':''}><span></span></label></div>
+  <div class="seg"><button data-md="sandbox" class="${j.mode!=='live'?'on':''}">Sandbox (testing)</button><button data-md="live" class="${j.mode==='live'?'on':''}">Live</button></div>
+  <label class="field"><span>Merchant ID</span><input id="jid" value="${esc(j.merchantId)}" autocomplete="off"></label>
+  <div class="grid2"><label class="field"><span>Password</span><input id="jp" type="password" autocomplete="new-password" placeholder="${j.hasPassword?'•••••••• saved':'Enter password'}"></label><label class="field"><span>Integrity Salt</span><input id="js" type="password" autocomplete="new-password" placeholder="${j.hasSalt?'•••••••• saved':'Enter salt'}"></label></div>
+  <small class="mut">Leave password and salt empty to keep the saved ones.</small>
+  ${g.returnUrl?url('Return URL — paste into the JazzCash portal',g.returnUrl)+url('IPN URL — paste into the JazzCash portal',g.ipnUrl):`<div class="banner warn" style="margin-top:12px">${ic('alert')}<div>Set <code>PUBLIC_URL</code> on the server to get your callback links.</div></div>`}</div>
+  <div class="card"><h2>Manual payment</h2><p class="sub" style="margin-bottom:12px">Easypaisa, JazzCash, SadaPay, NayaPay or bank. Shown to the customer; they send the Transaction ID with <code>.paid</code> and you approve it.</p>
+  <label class="field"><textarea id="mn" rows="4" style="font-family:inherit" placeholder="Easypaisa: 03XX-XXXXXXX (Account name)&#10;SadaPay: 03XX-XXXXXXX">${esc(g.manual)}</textarea></label></div>
+  <button class="btn pri block" id="sv">Save payment settings</button>`);
+  let mode=j.mode==='live'?'live':'sandbox';$$('[data-md]').forEach(b=>b.onclick=()=>{mode=b.dataset.md;$$('[data-md]').forEach(x=>x.classList.toggle('on',x===b))});
+  $$('[data-c]').forEach(b=>b.onclick=()=>copyText(b.dataset.c));
+  $('#sv').onclick=()=>run(async()=>{await api('/gateway','POST',{jazzcash:{enabled:$('#je').checked,mode,merchantId:val('jid'),password:val('jp'),salt:val('js')},manual:val('mn')});toast('Payment settings saved');vPayments()});
+}
+const planOpts=pl=>pl.map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.days} days</option>`).join('')+'<option value="">Custom days…</option>';
+const planBody=(pl,pre)=>`<div class="grid2"><label class="field"><span>Plan</span><select id="${pre}pl">${planOpts(pl)}</select></label><label class="field" id="${pre}cw" style="display:none"><span>Days</span><input id="${pre}d" type="number" min="1" max="3650" inputmode="numeric"></label></div>`;
+const planVal=pre=>val(pre+'pl')?{planId:+val(pre+'pl')}:{days:val(pre+'d')};
+const planBind=pre=>{$('#'+pre+'pl').onchange=e=>$('#'+pre+'cw').style.display=e.target.value?'none':'block'};
+async function vAdmins(){
+  const [a,pl]=await Promise.all([api('/super/admins'),api('/super/plans')]);
+  main(`<div class="pagehead"><h1>Admins</h1><button class="btn pri" id="na">${ic('plus',18)} New admin</button></div>
+  ${a.length?`<div class="pgrid">${a.map(x=>{const d=daysLeft(x.expires_at),tone=!x.active?'bad':!x.running?'bad':d<=7?'warn':'ok';return `<div class="card"><div class="ch" style="margin-bottom:8px"><div><h2>${esc(x.name)}</h2><p class="sub">@${esc(x.username)}</p></div><span class="badge ${tone}">${!x.active?'Suspended':!x.running?'Expired':d+' days left'}</span></div>
+  <p class="mut" style="font-size:13px">${x.running?'Renews':'Ended'}: ${fd(x.expires_at)}<br>WhatsApp: ${esc(x.wa.state==='connected'?'+'+x.wa.number:x.wa.state)} · ${x.orders} orders · ${money(x.revenue)} sales</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri sm" data-e="${x.id}" data-n="${esc(x.name)}">Extend</button><button class="btn sm" data-t="${x.id}" data-v="${x.active?0:1}">${x.active?'Suspend':'Activate'}</button><button class="btn sm" data-p="${x.id}">Password</button><button class="btn danger sm" data-x="${x.id}" data-n="${esc(x.name)}">${ic('trash',15)}</button></div></div>`}).join('')}</div>`:`<div class="card">${empty('users','No admins yet','Create an admin and choose how long their panel is rented for.')}</div>`}`);
+  $('#na').onclick=()=>{modal({title:'New admin',html:`<label class="field"><span>Name</span><input id="an"></label><div class="grid2"><label class="field"><span>Username</span><input id="au" autocapitalize="off"></label><label class="field"><span>Password</span><input id="ap" type="text" placeholder="min 6 characters"></label></div>${planBody(pl,'a')}`,
+    actions:[{label:'Cancel'},{label:'Create admin',cls:'pri',fn:async()=>{await api('/super/admins','POST',{name:val('an'),username:val('au'),password:val('ap'),...planVal('a')});toast('Admin created');vAdmins()}}]});planBind('a')};
+  $$('[data-e]').forEach(b=>b.onclick=()=>{modal({title:'Extend · '+b.dataset.n,html:planBody(pl,'e')+'<p class="hint" style="margin-top:0">Days are added on top of the current expiry date.</p>',actions:[{label:'Cancel'},{label:'Extend',cls:'pri',fn:async()=>{await api(`/super/admins/${b.dataset.e}/extend`,'POST',planVal('e'));toast('Subscription extended');vAdmins()}}]});planBind('e')});
+  $$('[data-t]').forEach(b=>b.onclick=()=>run(async()=>{await api(`/super/admins/${b.dataset.t}/set`,'POST',{active:+b.dataset.v});vAdmins()}));
+  $$('[data-p]').forEach(b=>b.onclick=()=>modal({title:'Reset password',html:'<label class="field"><span>New password</span><input id="np2" type="text" placeholder="min 6 characters"></label>',actions:[{label:'Cancel'},{label:'Save',cls:'pri',fn:async()=>{await api(`/super/admins/${b.dataset.p}/set`,'POST',{password:val('np2')});toast('Password changed')}}]}));
+  $$('[data-x]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox(`Delete ${b.dataset.n}? Their tools, stock and orders are removed permanently and their WhatsApp is disconnected.`,'Delete admin',true)){await api('/super/admins/'+b.dataset.x,'DELETE');vAdmins()}}));
+}
+async function vPlans(){
+  const pl=await api('/super/plans');
+  main(`<div class="pagehead"><h1>Plans</h1></div><div class="card"><div class="list">${pl.map(p=>`<div class="row"><div class="l"><b>${esc(p.name)}</b><span class="mut" style="font-size:13px">${p.days} days${p.price?' · '+money(p.price):''}</span></div><button class="btn danger sm" data-x="${p.id}">${ic('trash',15)}</button></div>`).join('')||empty('layers','No plans','Add a plan below.')}</div></div>
+  <div class="card"><h2 style="margin-bottom:12px">Add custom plan</h2><div class="grid3"><label class="field"><span>Name</span><input id="n" placeholder="e.g. 45 Days"></label><label class="field"><span>Days</span><input id="d" type="number" inputmode="numeric"></label><label class="field"><span>Price (Rs, optional)</span><input id="pr" type="number" inputmode="numeric"></label></div><button class="btn pri" id="a">${ic('plus',18)} Add plan</button></div>`);
+  $('#a').onclick=()=>run(async()=>{await api('/super/plans','POST',{name:val('n'),days:val('d'),price:val('pr')});toast('Plan added');vPlans()});
+  $$('[data-x]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('Admins already on this plan are not affected.','Delete plan',true)){await api('/super/plans/'+b.dataset.x,'DELETE');vPlans()}}));
 }
 boot();
-</script></body></html>
+</script>
+</body></html>
