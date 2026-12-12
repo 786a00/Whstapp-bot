@@ -5,7 +5,7 @@ const pay = require('../lib/pay');
 const config = require('../config');
 const ST = 'store';
 const STATUS = { pending: '⏳ Payment ka intezar', review: '🔎 Verify ho rahi hai', paid: '💰 Paid (stock ka intezar)', delivered: '✅ Delivered', failed: '❌ Failed', rejected: '🚫 Rejected' };
-const methods = a => { const g = D.gateway(a), m = []; if (g.jazzcash?.enabled && g.jazzcash.merchantId && config.PUBLIC_URL) m.push('jazzcash'); if (g.manual) m.push('manual'); return m; };
+const methods = a => { const g = D.gateway(a), m = []; if (g.jazzcash?.enabled && g.jazzcash.merchantId && D.getPublicUrl()) m.push('jazzcash'); if (g.manual) m.push('manual'); return m; };
 
 cmd({ name: 'store', alias: ['tools', 'rent'], category: ST, desc: 'Available tools aur rates', run: c => {
   const list = db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id);
@@ -24,7 +24,7 @@ cmd({ name: 'buy', category: ST, desc: 'Tool kharido: .buy 1', run: async c => {
   const provider = (c.args[1] || '').toLowerCase() === 'manual' && m.includes('manual') ? 'manual' : m[0];
   const o = D.createOrder({ admin_id: c.admin.id, product_id: p.id, chat_jid: c.from, amount: p.price, provider });
   if (provider === 'jazzcash')
-    return c.reply(`🧾 *Order ${o.id}*\n${p.name} — Rs ${p.price}\n\n💳 JazzCash se pay karein:\n${config.PUBLIC_URL}/pay/${o.id}\n\nPayment hote hi account yahin mil jayega.` + (m.includes('manual') ? `\n\nYa manual: ${c.prefix}buy ${p.id} manual` : ''));
+    return c.reply(`🧾 *Order ${o.id}*\n${p.name} — Rs ${p.price}\n\n💳 JazzCash se pay karein:\n${D.getPublicUrl()}/pay/${o.id}\n\nPayment hote hi account yahin mil jayega.` + (m.includes('manual') ? `\n\nYa manual: ${c.prefix}buy ${p.id} manual` : ''));
   c.reply(`🧾 *Order ${o.id}*\n${p.name} — Rs ${p.price}\n\n${D.gateway(c.admin).manual}\n\nPayment ke baad likhein:\n*${c.prefix}paid ${o.id} <Transaction ID>*`);
 }});
 cmd({ name: 'paid', category: ST, desc: 'Manual payment: .paid ORDER TID', run: async c => {

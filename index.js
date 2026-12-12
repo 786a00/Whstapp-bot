@@ -23,13 +23,14 @@ process.on('uncaughtException', err => console.error('Uncaught exception:', err)
 const server = app.listen(config.PORT, () => { console.log(`Panel: http://localhost:${config.PORT}`); sessions.restoreAll(); });
 
 let keepAliveTimer = null;
-if (config.KEEP_ALIVE && /^https?:\/\//i.test(config.PUBLIC_URL)) {
-  const healthUrl = `${config.PUBLIC_URL}/health`;
+if (config.KEEP_ALIVE) {
   keepAliveTimer = setInterval(() => {
+    const base = config.PUBLIC_URL || D.getPublicUrl();
+    if (!/^https?:\/\//i.test(base)) return;
     const ctl = new AbortController();
     const to = setTimeout(() => ctl.abort(), 5000);
     if (typeof to.unref === 'function') to.unref();
-    fetch(healthUrl, { signal: ctl.signal }).catch(() => {}).finally(() => clearTimeout(to));
+    fetch(`${base}/health`, { signal: ctl.signal }).catch(() => {}).finally(() => clearTimeout(to));
   }, config.KEEP_ALIVE_MS);
   if (typeof keepAliveTimer.unref === 'function') keepAliveTimer.unref();
 }

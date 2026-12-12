@@ -294,10 +294,11 @@ function activityRow(x,showAccount=false){
 function orderRow(o,acts){
   const st=STATUS[o.status]||['',o.status],can=['pending','review','paid','failed'].includes(o.status);
   return `<div class="row"><div class="l"><b>${esc(o.product)} <span class="mut" style="font-weight:500">· ${esc(o.id)}</span></b><span class="mut" style="font-size:13px">+${esc(o.customer)} · ${esc(o.provider||'')} · ${fd(o.created)}${o.txn?' · TID '+esc(o.txn):''}${o.cred?' · '+esc(o.cred):''}</span>${o.note?`<div class="mut" style="font-size:12px">${esc(o.note)}</div>`:''}</div>
-  <div class="r"><b>${money(o.amount)}</b><span class="badge ${st[0]}">${st[1]}</span>${acts&&can?`<button class="btn pri sm" data-a="${esc(o.id)}">Approve</button><button class="btn danger sm" data-r="${esc(o.id)}">Reject</button>`:''}</div></div>`}
+  <div class="r"><b>${money(o.amount)}</b><span class="badge ${st[0]}">${st[1]}</span>${acts&&can?`<button class="btn pri sm" data-app="${esc(o.id)}">Approve</button><button class="btn danger sm" data-rej="${esc(o.id)}">Reject</button>`:''}</div></div>`}
 function bindOrders(reload){
-  $$('[data-a]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('Only approve after you have confirmed the money in your account. The login details will be sent to the customer right away.','Approve & deliver')){const r=await api('/orders/'+b.dataset.a+'/approve','POST');toast(r.result);reload()}}));
-  $$('[data-r]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('The customer will be told the payment was not verified.','Reject',true)){await api('/orders/'+b.dataset.r+'/reject','POST');reload()}}));
+  const m=$('#main');if(!m)return;
+  $$('[data-app]',m).forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('Only approve after you have confirmed the money in your account. The login details will be sent to the customer right away.','Approve & deliver')){const r=await api('/orders/'+b.dataset.app+'/approve','POST');toast(r.result);reload()}}));
+  $$('[data-rej]',m).forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('The customer will be told the payment was not verified.','Reject',true)){await api('/orders/'+b.dataset.rej+'/reject','POST');reload()}}));
 }
 function trafficChart(hourly){
   if(!hourly?.length)return'';
@@ -410,15 +411,16 @@ function accountCard(x,pl,reload,epBase,isSup=false){
   </div></div>`;
 }
 function bindAccountActions(pl,reload,epBase,isSup=false){
-  if(isSup)$$('[data-vh]').forEach(b=>b.onclick=()=>run(async()=>{
+  const m=$('#main');if(!m)return;
+  if(isSup)$$('[data-vh]',m).forEach(b=>b.onclick=()=>run(async()=>{
     const r=await api(`/super/history?adminId=${b.dataset.vh}&limit=40`);
     modal({title:`History · @${b.dataset.n}`,html:`<div class="list">${(r.items||[]).map(x=>activityRow(x,false)).join('')||empty('clock','No activity yet','')}</div>`,actions:[{label:'Close'}]});
   }));
-  $$('[data-e]').forEach(b=>b.onclick=()=>{modal({title:'Extend · '+b.dataset.n,html:planBody(pl,'e')+'<p class="hint" style="margin-top:0">Days are added on top of the current expiry date, or select Unlimited.</p>',actions:[{label:'Cancel'},{label:'Save Validity',cls:'pri',fn:async()=>{await api(`${epBase}/${b.dataset.e}/extend`,'POST',planVal('e'));toast('Validity updated');reload()}}]});planBind('e')});
-  $$('[data-t]').forEach(b=>b.onclick=()=>run(async()=>{await api(`${epBase}/${b.dataset.t}/set`,'POST',{active:+b.dataset.v});reload()}));
-  $$('[data-wa]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox(`Disconnect WhatsApp session for @${b.dataset.n}?`,'Disconnect WA',true)){await api(`/resellers/${b.dataset.wa}/disconnect`,'POST');toast('WhatsApp disconnected');reload()}}));
-  $$('[data-p]').forEach(b=>b.onclick=()=>modal({title:'Reset password',html:'<label class="field"><span>New password</span><input id="np2" type="text" placeholder="min 6 characters"></label>',actions:[{label:'Cancel'},{label:'Save',cls:'pri',fn:async()=>{await api(`${epBase}/${b.dataset.p}/set`,'POST',{password:val('np2')});toast('Password changed')}}]}));
-  $$('[data-x]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox(`Delete ${b.dataset.n}? Their tools, stock, history and WhatsApp session are removed permanently.`,'Delete account',true)){await api(`${epBase}/${b.dataset.x}`,'DELETE');reload()}}));
+  $$('[data-e]',m).forEach(b=>b.onclick=()=>{modal({title:'Extend · '+b.dataset.n,html:planBody(pl,'e')+'<p class="hint" style="margin-top:0">Days are added on top of the current expiry date, or select Unlimited.</p>',actions:[{label:'Cancel'},{label:'Save Validity',cls:'pri',fn:async()=>{await api(`${epBase}/${b.dataset.e}/extend`,'POST',planVal('e'));toast('Validity updated');reload()}}]});planBind('e')});
+  $$('[data-t]',m).forEach(b=>b.onclick=()=>run(async()=>{await api(`${epBase}/${b.dataset.t}/set`,'POST',{active:+b.dataset.v});reload()}));
+  $$('[data-wa]',m).forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox(`Disconnect WhatsApp session for @${b.dataset.n}?`,'Disconnect WA',true)){await api(`/resellers/${b.dataset.wa}/disconnect`,'POST');toast('WhatsApp disconnected');reload()}}));
+  $$('[data-p]',m).forEach(b=>b.onclick=()=>modal({title:'Reset password',html:'<label class="field"><span>New password</span><input id="np2" type="text" placeholder="min 6 characters"></label>',actions:[{label:'Cancel'},{label:'Save',cls:'pri',fn:async()=>{await api(`${epBase}/${b.dataset.p}/set`,'POST',{password:val('np2')});toast('Password changed')}}]}));
+  $$('[data-x]',m).forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox(`Delete ${b.dataset.n}? Their tools, stock, history and WhatsApp session are removed permanently.`,'Delete account',true)){await api(`${epBase}/${b.dataset.x}`,'DELETE');reload()}}));
 }
 
 /* ---------- vResellers (inside Reseller Admin panel) ---------- */
@@ -485,6 +487,9 @@ async function vOrders(){
 }
 async function vPayments(){
   const g=await api('/gateway'),j=g.jazzcash;
+  const fallback=location.origin&&!/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(location.origin)?location.origin:'';
+  const retUrl=g.returnUrl||(fallback?fallback+'/pay/return/jazzcash':'');
+  const ipnUrl=g.ipnUrl||(fallback?fallback+'/pay/ipn/jazzcash':'');
   const url=(l,v)=>v?`<div class="mut" style="font-size:12.5px;margin-top:10px;font-weight:600">${l}</div><div class="copy"><span>${esc(v)}</span><button class="btn sm" data-c="${esc(v)}">${ic('copy',14)}</button></div>`:'';
   main(`<div class="pagehead"><h1>Payments</h1></div>${subBanner()}
   <div class="card"><div class="ch"><div><h2>JazzCash · automatic</h2><p class="sub">Customers pay on JazzCash and the login is delivered the moment the signed payment confirmation is verified.</p></div><label class="sw"><input type="checkbox" id="je" ${j.enabled?'checked':''}><span></span></label></div>
@@ -492,7 +497,7 @@ async function vPayments(){
   <label class="field"><span>Merchant ID</span><input id="jid" value="${esc(j.merchantId)}" autocomplete="off"></label>
   <div class="grid2"><label class="field"><span>Password</span><input id="jp" type="password" autocomplete="new-password" placeholder="${j.hasPassword?'•••••••• saved':'Enter password'}"></label><label class="field"><span>Integrity Salt</span><input id="js" type="password" autocomplete="new-password" placeholder="${j.hasSalt?'•••••••• saved':'Enter salt'}"></label></div>
   <small class="mut">Leave password and salt empty to keep the saved ones.</small>
-  ${g.returnUrl?url('Return URL — paste into the JazzCash portal',g.returnUrl)+url('IPN URL — paste into the JazzCash portal',g.ipnUrl):`<div class="banner warn" style="margin-top:12px">${ic('alert')}<div>Set <code>PUBLIC_URL</code> on the server to get your callback links.</div></div>`}</div>
+  ${retUrl?url('Return URL — paste into the JazzCash portal',retUrl)+url('IPN URL — paste into the JazzCash portal',ipnUrl):`<div class="banner warn" style="margin-top:12px">${ic('alert')}<div>Open panel via your domain HTTPS URL or set <code>PUBLIC_URL</code> on the server to get your callback links.</div></div>`}</div>
   <div class="card"><h2>Manual payment</h2><p class="sub" style="margin-bottom:12px">Easypaisa, JazzCash, SadaPay, NayaPay or bank. Shown to the customer; they send the Transaction ID with <code>.paid</code> and you approve it.</p>
   <label class="field"><textarea id="mn" rows="4" style="font-family:inherit" placeholder="Easypaisa: 03XX-XXXXXXX (Account name)&#10;SadaPay: 03XX-XXXXXXX">${esc(g.manual)}</textarea></label></div>
   <button class="btn pri block" id="sv">Save payment settings</button>`);
