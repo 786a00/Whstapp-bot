@@ -285,7 +285,7 @@ function initWA(){
 /* ---------- shared UI helpers ---------- */
 const STATUS={delivered:['ok','Delivered'],review:['warn','Needs approval'],paid:['warn','Paid · no stock'],pending:['','Awaiting payment'],failed:['bad','Failed'],rejected:['bad','Rejected']};
 const stat=(icon,tone,v,l)=>`<div class="stat"><div class="si ${tone}">${ic(icon,20)}</div><div><div class="sv">${v}</div><div class="sl">${l}</div></div></div>`;
-const ACT_TONE={signup:['ok','Signup'],login:['','Login'],wa_connect:['ok','WA Connected'],wa_disconnect:['bad','WA Unlinked'],command:['blue','Command'],guard:['warn','Auto-Guard'],order:['ok','Order'],admin_action:['','Admin']};
+const ACT_TONE={signup:['ok','Signup'],login:['','Login'],wa_connect:['ok','WA Connected'],wa_disconnect:['bad','WA Unlinked'],command:['blue','Command'],guard:['warn','Auto-Guard'],order:['ok','Order'],admin_action:['','Admin'],system:['warn','Server']};
 function activityRow(x,showAccount=false){
   const t=ACT_TONE[x.type]||['',x.type];
   const acc=showAccount&&x.username?`<span class="badge">@${esc(x.username)}</span> `:'';
@@ -358,7 +358,7 @@ async function vHistory(){
   const d=await api(ep);
   const tr=d.traffic,u=d.usage;
   const types=isSup
-    ?[['all','All'],['signup','Signups'],['login','Logins'],['wa_connect','WA Connect'],['wa_disconnect','WA Unlink'],['command','Commands'],['guard','Auto-Guard'],['order','Orders'],['admin_action','Admin Actions']]
+    ?[['all','All'],['signup','Signups'],['login','Logins'],['wa_connect','WA Connect'],['wa_disconnect','WA Unlink'],['command','Commands'],['guard','Auto-Guard'],['order','Orders'],['admin_action','Admin Actions'],['system','Server Restarts']]
     :[['all','All'],['command','Commands'],['guard','Auto-Guard'],['wa_connect','WA Connect'],['wa_disconnect','WA Unlink'],['order','Orders'],['login','Logins']];
   main(`<div class="pagehead"><div><h1>${isSup?'Platform History & Requests':'My Bot Activity History'}</h1><span class="mut" style="font-size:13px">${isSup?'Live user counts, incoming requests & activity feed':'Complete log of commands, Auto-Guard alerts & WhatsApp events for your bot'}</span></div>
     <button class="btn sm" id="href">Refresh</button></div>${subBanner()}

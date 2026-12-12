@@ -20,6 +20,30 @@ web.mount(app);
 process.on('unhandledRejection', err => console.error('Unhandled rejection:', err));
 process.on('uncaughtException', err => console.error('Uncaught exception:', err));
 
+// Restart diagnostics: a heartbeat is stored every 30s; on boot we compare it to find out how long the host kept the app asleep/killed.
+function logBoot() {
+  try {
+    const last = +D.getSetting('hb_last', '0') || 0;
+    const clean = D.getSetting('hb_clean', '0') === '1';
+    if (last) {
+      const gapSec = Math.round((Date.now() - last) / 1000);
+      D.logActivity({
+        type: 'system',
+        title: clean ? 'Server restarted (graceful)' : 'Server was asleep / killed by host',
+        detail: `Offline about ${gapSec >= 120 ? Math.round(gapSec / 60) + ' min' : gapSec + ' sec'} \u00b7 sessions auto-restored`,
+        actor: 'system',
+      });
+    }
+    D.setSetting('hb_clean', '0');
+  } catch {}
+}
+logBoot();
+const heartbeat = () => { try { D.setSetting('hb_last', String(Date.now())); } catch {} };
+heartbeat();
+const hbTimer = setInterval(heartbeat, 30000);
+const supTimer = setInterval(() => { try { sessions.ensureAlive(true); } catch {} }, 60000);
+for (const t of [hbTimer, supTimer]) if (typeof t.unref === 'function') t.unref();
+
 const server = app.listen(config.PORT, () => { console.log(`Panel: http://localhost:${config.PORT}`); sessions.restoreAll(); });
 
 let keepAliveTimer = null;
@@ -40,6 +64,8 @@ async function shutdown(sig) {
   if (shuttingDown) return;
   shuttingDown = true;
   if (keepAliveTimer) clearInterval(keepAliveTimer);
+  clearInterval(hbTimer); clearInterval(supTimer);
+  try { heartbeat(); D.setSetting('hb_clean', '1'); } catch {}
   console.log(`\n${sig}: shutting down cleanly…`);
   const forceExit = setTimeout(() => process.exit(0), 5000);
   if (typeof forceExit.unref === 'function') forceExit.unref();
