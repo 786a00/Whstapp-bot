@@ -22,17 +22,21 @@ code{background:var(--sf2);padding:1px 7px;border-radius:6px;font:600 .88em ui-m
 .app{min-height:100vh}
 .side{display:none}
 .top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--bd);padding-top:env(safe-area-inset-top)}
-.top-in{display:flex;align-items:center;gap:8px;padding:10px 16px;max-width:1120px;margin:0 auto;flex-wrap:wrap}
+.top-in{display:flex;align-items:center;gap:8px;padding:10px 14px;max-width:1120px;margin:0 auto;flex-wrap:nowrap}
 .brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
-.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#19c3a0,#0a7d69);display:grid;place-items:center;color:#fff;box-shadow:0 6px 16px -6px var(--pri)}
-.brand b{display:block;font-size:17px;letter-spacing:-.2px;line-height:1.1}.brand small{color:var(--mut);font-size:12px}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;font-size:12px;font-weight:600;background:var(--sf2);color:var(--mut);border:1px solid var(--bd);white-space:nowrap}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}.pill.ok{background:var(--soft);color:var(--pri2);border-color:transparent}.pill.ok .dot{background:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 25%,transparent)}
+.brand>div{min-width:0}
+.logo{width:38px;height:38px;flex:none;border-radius:12px;background:linear-gradient(135deg,#19c3a0,#0a7d69);display:grid;place-items:center;color:#fff;box-shadow:0 6px 16px -6px var(--pri)}
+.brand b{display:block;font-size:16px;letter-spacing:-.2px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand small{display:block;color:var(--mut);font-size:11.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--sf2);color:var(--mut);border:1px solid var(--bd);white-space:nowrap;flex:none}
+.pill .wp{display:none}@media(min-width:600px){.pill .wp{display:inline}}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut);flex:none}.pill.ok{background:var(--soft);color:var(--pri2);border-color:transparent}.pill.ok .dot{background:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 25%,transparent)}
 .pill.warn{background:var(--asoft);color:var(--amb)}.pill.warn .dot{background:var(--amb)}.pill.bad{background:var(--rsoft);color:var(--red)}.pill.bad .dot{background:var(--red)}
-.iconbtn{width:38px;height:38px;border-radius:12px;border:1px solid var(--bd);background:var(--sf);display:grid;place-items:center;cursor:pointer;color:var(--tx);transition:.15s}.iconbtn:hover{border-color:var(--pri);color:var(--pri)}
+.iconbtn{width:36px;height:36px;flex:none;border-radius:11px;border:1px solid var(--bd);background:var(--sf);display:grid;place-items:center;cursor:pointer;color:var(--tx);transition:.15s}.iconbtn:hover{border-color:var(--pri);color:var(--pri)}
+@media(max-width:420px){.top-in{gap:6px;padding:8px 12px}.logo{width:34px;height:34px;border-radius:10px}.brand{gap:8px}.brand b{font-size:15px}.iconbtn{width:34px;height:34px;border-radius:10px}.pill{padding:5px 9px}}
 main{max-width:1120px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
-.bnav{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;overflow-x:auto;background:var(--sf);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-.bnav a,.side a{flex:1 0 58px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border-radius:12px;color:var(--mut);font-size:10.5px;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;overflow-x:auto;scrollbar-width:none;background:var(--sf);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}.bnav::-webkit-scrollbar{display:none}
+.bnav a,.side a{flex:1 0 62px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 6px;border-radius:12px;color:var(--mut);font-size:10.5px;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap}
 .bnav a.on{color:var(--pri);background:var(--soft)}
 @media(min-width:900px){
  .app{display:grid;grid-template-columns:245px 1fr}
@@ -184,7 +188,7 @@ async function showLogin(){
 /* ---------- shell & profile ---------- */
 const USER_NAV=[['home','Home','home'],['commands','Bot App','cmd'],['history','History','clock'],['products','Tools','box'],['orders','Orders','receipt'],['payments','Payments','wallet']];
 function navItems(){
-  if(me.role==='super')return [['home','Home','home'],['admins','Users & Resellers','users'],['history','History','clock'],['commands','Bot App','cmd'],['products','Tools','box'],['orders','Orders','receipt'],['payments','Payments','wallet'],['plans','Plans','layers']];
+  if(me.role==='super')return [['home','Home','home'],['admins','Users & Resellers','users','Users'],['history','History','clock'],['commands','Bot App','cmd'],['products','Tools','box'],['orders','Orders','receipt'],['payments','Payments','wallet'],['plans','Plans','layers']];
   if(me.role==='admin')return [['home','Home','home'],['resellers','Resellers','users'],['commands','Bot App','cmd'],['history','History','clock'],['products','Tools','box'],['orders','Orders','receipt'],['payments','Payments','wallet']];
   return USER_NAV;
 }
@@ -219,11 +223,14 @@ function openProfileModal(){
 }
 function shell(){
   const items=navItems(),link=i=>`<a data-r="${i[0]}" href="#/${i[0]}">${ic(i[2],20)}<span>${i[1]}</span></a>`;
+  const mlink=i=>`<a data-r="${i[0]}" href="#/${i[0]}">${ic(i[2],20)}<span>${i[3]||i[1]}</span></a>`;
   const dark=document.documentElement.dataset.theme==='dark';
-  $('#root').innerHTML=`<div class="app"><aside class="side"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>${esc(me.botName||'iKickPro')}</b><small>${esc(roleLabel(me.role))} · v${esc(me.version||'2.1.0')}</small></div></div>${items.map(link).join('')}<div class="sp"></div><a id="prof2">${ic('user',20)}<span>@${esc(me.username)}</span></a><a id="lo2">${ic('logout',20)}<span>Sign out</span></a></aside>
-  <div><header class="top"><div class="top-in"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>${esc(me.botName||'iKickPro')}</b><small>${esc(me.name)} · ${esc(roleLabel(me.role))}</small></div></div>
-  <span class="pill" id="wpill"><i class="dot"></i><span>WhatsApp</span></span><button class="iconbtn" id="prof" title="My Account" aria-label="My Account">${ic('user')}</button><button class="iconbtn" id="th" aria-label="Toggle theme">${ic(dark?'sun':'moon')}</button><button class="iconbtn" id="lo" aria-label="Sign out">${ic('logout')}</button></div></header>
-  <main id="main"></main></div><nav class="bnav">${items.map(link).join('')}</nav></div>`;
+  const rLbl=roleLabel(me.role);
+  const topSub=me.name&&me.name.toLowerCase()!==rLbl.toLowerCase()?`${me.name} · ${rLbl}`:`@${me.username} · ${rLbl}`;
+  $('#root').innerHTML=`<div class="app"><aside class="side"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>${esc(me.botName||'iKickPro')}</b><small>${esc(rLbl)} · v${esc(me.version||'2.1.0')}</small></div></div>${items.map(link).join('')}<div class="sp"></div><a id="prof2">${ic('user',20)}<span>@${esc(me.username)}</span></a><a id="lo2">${ic('logout',20)}<span>Sign out</span></a></aside>
+  <div><header class="top"><div class="top-in"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>${esc(me.botName||'iKickPro')}</b><small>${esc(topSub)}</small></div></div>
+  <span class="pill" id="wpill"><i class="dot"></i><span><span class="wp">WhatsApp · </span><span>Status</span></span></span><button class="iconbtn" id="prof" title="My Account" aria-label="My Account">${ic('user',17)}</button><button class="iconbtn" id="th" aria-label="Toggle theme">${ic(dark?'sun':'moon',17)}</button><button class="iconbtn" id="lo" aria-label="Sign out">${ic('logout',17)}</button></div></header>
+  <main id="main"></main></div><nav class="bnav">${items.map(mlink).join('')}</nav></div>`;
   const out=()=>run(async()=>{await api('/signout','POST');me=null;showLogin()});$('#lo').onclick=out;$('#lo2').onclick=out;
   $('#prof').onclick=openProfileModal;$('#prof2').onclick=openProfileModal;
   $('#th').onclick=()=>{const d=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=d;localStorage.setItem('ikp_theme',d);$('#th').innerHTML=ic(d==='dark'?'sun':'moon')};
@@ -235,7 +242,7 @@ function shell(){
   timers.pill=setInterval(pill,10000);
   render();
 }
-function setPill(s){const p=$('#wpill');if(!p)return;const m={connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting'],replaced:['bad','Conflict'],expired:['bad','Expired'],loggedout:['bad','Logged out']}[s.state]||['bad','Not linked'];p.className='pill '+m[0];p.lastChild.textContent='WhatsApp · '+m[1]}
+function setPill(s){const p=$('#wpill');if(!p)return;const m={connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting'],replaced:['bad','Conflict'],expired:['bad','Expired'],loggedout:['bad','Logged out']}[s.state]||['bad','Not linked'];p.className='pill '+m[0];const t=p.lastChild?.lastChild;if(t)t.textContent=m[1];else if(p.lastChild)p.lastChild.textContent=m[1];}
 const views={home:vHome,products:vProducts,orders:vOrders,commands:vCommands,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans};
 function render(){
   const r=(location.hash.replace('#/','')||'home'),ok=navItems().some(i=>i[0]===r)?r:'home';
