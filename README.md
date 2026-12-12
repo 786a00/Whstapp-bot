@@ -14,6 +14,18 @@ npm start                # panel: http://localhost:3000
 Login with `SUPER_USER` / `SUPER_PASS` (a random password is printed on first start if you leave it empty).
 Needs Node 20+. Install `ffmpeg` for video stickers (Dockerfile does it). Put the server behind HTTPS (Caddy / nginx / Cloudflare) — payment gateways and logins need it.
 
+## Hostinger shared/business hosting
+
+This app needs a continuously running Node process and persistent disk storage. It will not stay linked if the hosting platform sleeps/restarts the app or if `data/` is reset after every deploy.
+
+1. Create a Hostinger Node.js application with Node 20 or newer.
+2. Set the startup command to `npm start` and the app port to the value Hostinger provides through `PORT`.
+3. Set `DATA_DIR` to a persistent mounted directory (for example `/home/<account>/<app>/data`). Do not leave it as `./data` if deploys replace that folder.
+4. Run exactly one Node application instance. Start it once and do not start a second copy for the same WhatsApp account; that creates a `440 Session replaced` conflict.
+5. Use the health check URL `<public-url>/healthz` and readiness URL `<public-url>/readyz`.
+
+If WhatsApp shows `440`, make sure no other bot copy is running and no old deployment is still active, then click **Reconnect** in the panel. If it shows `401`, unlink it and link again from the panel. QR/pairing login credentials are restored automatically after normal server restarts.
+
 ## Payments
 | Method | Verification |
 |---|---|
