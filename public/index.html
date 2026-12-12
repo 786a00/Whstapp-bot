@@ -227,14 +227,19 @@ function shell(){
   const out=()=>run(async()=>{await api('/signout','POST');me=null;showLogin()});$('#lo').onclick=out;$('#lo2').onclick=out;
   $('#prof').onclick=openProfileModal;$('#prof2').onclick=openProfileModal;
   $('#th').onclick=()=>{const d=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=d;localStorage.setItem('ikp_theme',d);$('#th').innerHTML=ic(d==='dark'?'sun':'moon')};
-  const pill=async()=>{try{setPill(await api('/wa/status'))}catch{}};pill();timers.pill=setInterval(pill,10000);
+  clearInterval(timers.pill);
+  const pill=async()=>{if(timers.wa||$('#wa'))return;try{setPill(await api('/wa/status'))}catch{}};
+  if(me.wa)setPill(me.wa);
+  const r=(location.hash.replace('#/','')||'home'),initOk=items.some(i=>i[0]===r)?r:'home';
+  if(initOk!=='home')pill();
+  timers.pill=setInterval(pill,10000);
   render();
 }
 function setPill(s){const p=$('#wpill');if(!p)return;const m={connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting'],replaced:['bad','Conflict'],expired:['bad','Expired'],loggedout:['bad','Logged out']}[s.state]||['bad','Not linked'];p.className='pill '+m[0];p.lastChild.textContent='WhatsApp · '+m[1]}
 const views={home:vHome,products:vProducts,orders:vOrders,commands:vCommands,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans};
 function render(){
   const r=(location.hash.replace('#/','')||'home'),ok=navItems().some(i=>i[0]===r)?r:'home';
-  clearInterval(timers.wa);clearInterval(timers.mon);$$('[data-r]').forEach(a=>a.classList.toggle('on',a.dataset.r===ok));
+  clearInterval(timers.wa);timers.wa=null;clearInterval(timers.mon);$$('[data-r]').forEach(a=>a.classList.toggle('on',a.dataset.r===ok));
   main(skel(3));window.scrollTo(0,0);run(views[ok]);
 }
 addEventListener('hashchange',()=>me&&render());
@@ -265,8 +270,8 @@ function drawWA(s){
   const cp=$('#wCopy');if(cp)cp.onclick=()=>copyText(s.code);
 }
 function initWA(){
-  clearInterval(timers.wa);waKey='';
-  waTick=async()=>{if(!$('#wa'))return clearInterval(timers.wa);let s;try{s=await api('/wa/status')}catch{return}setPill(s);const k=JSON.stringify([s.state,s.qr,s.code,s.number,s.error,s.registered]);if(k!==waKey){waKey=k;drawWA(s)}};
+  clearInterval(timers.wa);timers.wa=null;waKey='';
+  waTick=async()=>{if(!$('#wa')){clearInterval(timers.wa);timers.wa=null;return}let s;try{s=await api('/wa/status')}catch{return}setPill(s);const k=JSON.stringify([s.state,s.qr,s.code,s.number,s.error,s.registered]);if(k!==waKey){waKey=k;drawWA(s)}};
   waTick();timers.wa=setInterval(waTick,2500);
 }
 
@@ -298,7 +303,7 @@ async function vHome(){
   const reqs=[api('/stats'),api('/gateway'),api('/products'),api('/orders'),me.role==='super'?api('/super/history?limit=6'):api('/history')];
   const [st,g,prods,orders,hist]=await Promise.all(reqs);
   const hasPay=(g.jazzcash.enabled&&g.jazzcash.merchantId&&g.jazzcash.hasSalt)||!!g.manual;
-  const todo=[['Link your own WhatsApp',$('#wpill')?.classList.contains('ok'),'home'],['Configure Bot App & Auto-Guard',true,'commands'],['Add your first tool',prods.length>0,'products'],['Upload account stock',st.stock>0,'products'],['Set a payment method',hasPay,'payments']];
+  const todo=[['Link your own WhatsApp',$('#wpill')?.classList?.contains('ok'),'home'],['Configure Bot App & Auto-Guard',true,'commands'],['Add your first tool',prods.length>0,'products'],['Upload account stock',st.stock>0,'products'],['Set a payment method',hasPay,'payments']];
   const pf=st.platform;
   const tr=pf?.traffic;
   main(`<div class="pagehead"><div><h1>${me.role==='super'?'Super Admin Dashboard':me.role==='admin'?'Reseller Admin Panel':'Hello, '+esc(me.name.split(' ')[0])+' 👋'}</h1><span class="mut" style="font-size:13px">${esc(roleLabel(me.role))} · @${esc(me.username)}</span></div>
@@ -317,6 +322,12 @@ async function vHome(){
     ${trafficChart(tr?.hourly)}</div>
     <div class="card"><div class="ch"><div><h2>Public Registration ("Create Account")</h2><p class="sub">Allow customers to sign up and instantly receive their own WhatsApp bot & User Panel.</p></div><label class="sw"><input type="checkbox" id="sas" ${pf.allowSignup?'checked':''}><span></span></label></div>
     <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1;min-width:200px;margin:0"><span>Default Signup Validity (days · 0 = Unlimited)</span><input id="sad" type="number" min="0" max="3650" value="${esc(pf.defaultSignupDays)}"></label><button class="btn pri" id="sasv">Save Signup Settings</button></div></div>
+    ${pf.system?`<div class="card"><div class="ch"><div><h2>Hosting, Persistent Storage (<code>DATA_DIR</code>) & Keep-Alive</h2><p class="sub">Hostinger shared Node apps rebuild inside <code>hbuilds</code> and sleep when HTTP is idle. Keep <code>DATA_DIR</code> outside the app folder and ping <code>/health</code> every 1 min.</p></div><span class="badge ${pf.system.dataDirPersistent?'ok':'warn'}">${pf.system.dataDirPersistent?'Persistent DATA_DIR':'Local ./data Folder'}</span></div>
+    <p class="mut" style="font-size:13px;margin-bottom:8px">Runtime: <b>Node ${esc(pf.system.nodeVersion)}</b> · DB: <b>${esc(pf.system.sqliteDriver)}</b> · Uptime: <b>${Math.floor((pf.system.uptimeSec||0)/60)}m</b><br>Active <code>DATA_DIR</code>: <code>${esc(pf.system.dataDir)}</code></p>
+    <div class="copy"><span>DATA_DIR=~/ikickpro-data</span><button class="btn sm" data-c="DATA_DIR=~/ikickpro-data">${ic('copy',14)}</button></div>
+    <div class="copy"><span>${esc(location.origin)}/health</span><button class="btn sm" data-c="${esc(location.origin)}/health">${ic('copy',14)}</button></div>
+    <div class="copy"><span>/usr/bin/curl -fsS ${esc(location.origin)}/health &gt;/dev/null 2&gt;&amp;1</span><button class="btn sm" data-c="/usr/bin/curl -fsS ${esc(location.origin)}/health >/dev/null 2>&1">${ic('copy',14)}</button></div>
+    <p class="hint" style="margin-bottom:0">Hostinger hPanel → <b>Cron Jobs (Custom, Every 1 min <code>* * * * *</code>)</b> + UptimeRobot on <code>/health</code>. Do NOT run a 2nd <code>node index.js</code> cron.</p></div>`:''}
   `:''}
   ${st.reseller?`<div class="card"><div class="ch"><div><h2>My Resellers</h2><p class="sub">${st.reseller.running} active of ${st.reseller.total} resellers · ${st.reseller.connected} WhatsApp connected</p></div><a class="btn pri sm" href="#/resellers">Manage Resellers</a></div></div>`:''}
   <div class="card"><div class="ch"><div><h2>${me.role==='super'?'Your Personal WhatsApp Bot':'My WhatsApp Bot'}</h2><p class="sub">Link your own WhatsApp number — completely isolated from other users.</p></div><button class="btn sm" id="hp">Profile</button></div><div id="wa"><div class="skel" style="height:90px;margin:0"></div></div></div>
@@ -326,6 +337,7 @@ async function vHome(){
   <div class="card"><div class="ch"><h2>${me.role==='super'?'Recent Platform History':'My Bot Activity History'}</h2><a class="btn sm" href="#/history">View all</a></div><div class="list">${(hist.items||[]).slice(0,6).map(x=>activityRow(x,me.role==='super')).join('')||empty('clock','No activity yet','WhatsApp connects, commands, guard deletes & signups appear here.')}</div></div>
   <div class="card"><div class="ch"><h2>Recent orders</h2><a class="btn sm" href="#/orders">View all</a></div><div class="list">${orders.slice(0,5).map(o=>orderRow(o,false)).join('')||empty('receipt','No orders yet','Orders appear here when customers buy on WhatsApp.')}</div></div>`);
   $('#hp').onclick=openProfileModal;
+  $$('[data-c]').forEach(b=>b.onclick=()=>copyText(b.dataset.c));
   if($('#sasv'))$('#sasv').onclick=()=>run(async()=>{await api('/super/settings','POST',{allowSignup:$('#sas').checked,defaultSignupDays:+val('sad')||0});toast('Signup settings saved');vHome()});
   initWA();
 }
