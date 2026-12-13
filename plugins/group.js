@@ -3,30 +3,30 @@ const config = require('../config');
 const { publishRules } = require('../lib/rules');
 const G = 'group';
 
-cmd({ name: 'tagall', alias: ['everyone'], category: G, group: true, admin: true, desc: 'Sab ko mention', run: async c => {
+cmd({ name: 'tagall', alias: ['everyone'], category: G, group: true, admin: true, desc: 'Mention everyone', run: async c => {
   const m = await c.meta(), ids = m.participants.map(p => p.id);
   await c.sock.sendMessage(c.from, { text: `📢 *${c.q || 'Attention!'}*\n\n` + ids.map(i => '@' + c.num(i)).join('\n'), mentions: ids }, { quoted: c.m });
 }});
 
-cmd({ name: 'hidetag', category: G, group: true, admin: true, desc: 'Chupke se sab ko notify', run: async c => {
+cmd({ name: 'hidetag', category: G, group: true, admin: true, desc: 'Silently notify everyone', run: async c => {
   const m = await c.meta();
   await c.sock.sendMessage(c.from, { text: c.q || '📢', mentions: m.participants.map(p => p.id) });
 }});
 
 const act = (name, action, desc, done) => cmd({ name, category: G, group: true, admin: true, botAdmin: true, desc, run: async c => {
   const t = c.target();
-  if (!t) return c.reply(`Mention/reply karein ya number likhein.\nMisal: ${c.prefix}${name} @user`);
+  if (!t) return c.reply(`Mention/reply to a user or enter a number.\nExample: ${c.prefix}${name} @user`);
   const r = await c.sock.groupParticipantsUpdate(c.from, [t], action);
-  if (r?.[0]?.status && String(r[0].status) !== '200') return c.reply('❌ Nahi ho saka (status ' + r[0].status + ')');
+  if (r?.[0]?.status && String(r[0].status) !== '200') return c.reply('❌ Action failed (status ' + r[0].status + ')');
   c.clearGroupMeta();
   await c.sock.sendMessage(c.from, { text: `${done} @${c.num(t)}`, mentions: [t] }, { quoted: c.m });
 }});
-act('kick', 'remove', 'Member nikaalo', '👢 Removed:');
-act('add', 'add', 'Number add karo', '➕ Added:');
-act('promote', 'promote', 'Admin banao', '⬆️ Promoted:');
-act('demote', 'demote', 'Admin hatao', '⬇️ Demoted:');
+act('kick', 'remove', 'Remove a member', '👢 Removed:');
+act('add', 'add', 'Add a number', '➕ Added:');
+act('promote', 'promote', 'Make admin', '⬆️ Promoted:');
+act('demote', 'demote', 'Remove admin', '⬇️ Demoted:');
 
-cmd({ name: 'kickall', category: G, group: true, owner: true, botAdmin: true, desc: 'Group ke saare members remove karo', run: async c => {
+cmd({ name: 'kickall', category: G, group: true, owner: true, botAdmin: true, desc: 'Remove all members from the group', run: async c => {
   const meta = await c.meta();
   const botNums = new Set([c.num(c.sock.user?.id), c.num(c.sock.user?.lid)].filter(Boolean));
   const senderNums = new Set([c.num(c.sender), c.num(c.senderAlt)].filter(Boolean));
@@ -41,7 +41,7 @@ cmd({ name: 'kickall', category: G, group: true, owner: true, botAdmin: true, de
     targets.push(p.id);
   }
 
-  if (!targets.length) return c.reply('ℹ️ Group mein remove karne ke liye koi member nahi hai.');
+  if (!targets.length) return c.reply('ℹ️ There are no members to remove in this group.');
 
   await c.react('🐍');
   let removed = 0, failed = 0;
@@ -78,19 +78,19 @@ cmd({ name: 'kickall', category: G, group: true, owner: true, botAdmin: true, de
   await c.reply(`🧹 *Kickall Complete*\n✅ Removed: *${removed}*${failed ? `\n⚠️ Failed/Skipped: *${failed}*` : ''}`);
 }});
 
-cmd({ name: 'mute', category: G, group: true, admin: true, botAdmin: true, desc: 'Sirf admins likh sakein', run: async c => { await c.sock.groupSettingUpdate(c.from, 'announcement'); c.reply('🔇 Group muted.'); } });
-cmd({ name: 'unmute', category: G, group: true, admin: true, botAdmin: true, desc: 'Sab likh sakein', run: async c => { await c.sock.groupSettingUpdate(c.from, 'not_announcement'); c.reply('🔊 Group open.'); } });
+cmd({ name: 'mute', category: G, group: true, admin: true, botAdmin: true, desc: 'Only admins can send messages', run: async c => { await c.sock.groupSettingUpdate(c.from, 'announcement'); c.reply('🔇 Group muted.'); } });
+cmd({ name: 'unmute', category: G, group: true, admin: true, botAdmin: true, desc: 'Everyone can send messages', run: async c => { await c.sock.groupSettingUpdate(c.from, 'not_announcement'); c.reply('🔊 Group open.'); } });
 cmd({ name: 'link', category: G, group: true, admin: true, botAdmin: true, desc: 'Group link', run: async c => c.reply('https://chat.whatsapp.com/' + await c.sock.groupInviteCode(c.from)) });
-cmd({ name: 'revoke', category: G, group: true, admin: true, botAdmin: true, desc: 'Link reset', run: async c => { await c.sock.groupRevokeInvite(c.from); c.reply('♻️ Link reset ho gaya.'); } });
-cmd({ name: 'setname', category: G, group: true, admin: true, botAdmin: true, desc: 'Group ka naam', run: async c => { if (!c.q) return c.reply('Naam likhein.'); await c.sock.groupUpdateSubject(c.from, c.q); } });
-cmd({ name: 'setdesc', category: G, group: true, admin: true, botAdmin: true, desc: 'Group description', run: async c => { if (!c.q) return c.reply('Text likhein.'); await c.sock.groupUpdateDescription(c.from, c.q); } });
+cmd({ name: 'revoke', category: G, group: true, admin: true, botAdmin: true, desc: 'Reset group link', run: async c => { await c.sock.groupRevokeInvite(c.from); c.reply('♻️ Group link has been reset.'); } });
+cmd({ name: 'setname', category: G, group: true, admin: true, botAdmin: true, desc: 'Change group name', run: async c => { if (!c.q) return c.reply('Enter a name.'); await c.sock.groupUpdateSubject(c.from, c.q); } });
+cmd({ name: 'setdesc', category: G, group: true, admin: true, botAdmin: true, desc: 'Group description', run: async c => { if (!c.q) return c.reply('Enter some text.'); await c.sock.groupUpdateDescription(c.from, c.q); } });
 
 cmd({ name: 'admins', category: G, group: true, desc: 'Admin list', run: async c => {
   const a = (await c.meta()).participants.filter(p => p.admin).map(p => p.id);
   await c.sock.sendMessage(c.from, { text: '👮 *Admins*\n' + a.map(i => '@' + c.num(i)).join('\n'), mentions: a }, { quoted: c.m });
 }});
 
-cmd({ name: 'groupinfo', alias: ['ginfo'], category: G, group: true, desc: 'Group ki maloomat', run: async c => {
+cmd({ name: 'groupinfo', alias: ['ginfo'], category: G, group: true, desc: 'Group information', run: async c => {
   const m = await c.meta();
   c.reply(`*${m.subject}*\n👥 Members: ${m.participants.length}\n👮 Admins: ${m.participants.filter(p => p.admin).length}\n📝 ${m.desc || '-'}`);
 }});
@@ -99,7 +99,7 @@ cmd({ name: 'antilink', category: G, group: true, admin: true, desc: 'WhatsApp g
   const v = (c.args[0] || '').toLowerCase();
   if (!['on', 'off'].includes(v)) {
     const active = (c.settings.guard?.enabled !== false && !c.settings.guard?.exempt?.[c.from] && c.settings.guard?.links !== false) || c.settings.antilink[c.from] === true;
-    return c.reply(`${c.prefix}antilink on  ya  ${c.prefix}antilink off\nAbhi: ${active ? 'ON' : 'OFF'}`);
+    return c.reply(`${c.prefix}antilink on  or  ${c.prefix}antilink off\nCurrent: ${active ? 'ON' : 'OFF'}`);
   }
   c.settings.antilink[c.from] = v === 'on';
   c.settings.guard.exempt ||= {};
@@ -116,16 +116,16 @@ cmd({ name: 'guard', alias: ['autoguard', 'antispam'], category: G, owner: true,
   const rest = c.args.slice(1).join(' ').trim().toLowerCase();
 
   if (sub === 'on' || sub === 'off') {
-    if (!c.isGroup) return c.reply(`Global toggle ke liye: ${c.prefix}guard global on|off`);
+    if (!c.isGroup) return c.reply(`For the global toggle use: ${c.prefix}guard global on|off`);
     g.exempt ||= {};
     if (sub === 'on') { delete g.exempt[c.from]; c.settings.antilink[c.from] = true; }
     else { g.exempt[c.from] = true; c.settings.antilink[c.from] = false; }
     c.save();
-    return c.reply(`🛡️ Is group ke liye Auto-Guard: *${sub.toUpperCase()}*`);
+    return c.reply(`🛡️ Auto-Guard for this group: *${sub.toUpperCase()}*`);
   }
   if (sub === 'global' && ['on', 'off'].includes(arg2)) {
     g.enabled = arg2 === 'on'; c.save();
-    return c.reply(`🛡️ Global Auto-Guard (sab groups): *${arg2.toUpperCase()}*`);
+    return c.reply(`🛡️ Global Auto-Guard (all groups): *${arg2.toUpperCase()}*`);
   }
   if (sub === 'links' && ['on', 'off'].includes(arg2)) {
     g.links = arg2 === 'on'; c.save();
@@ -149,7 +149,7 @@ cmd({ name: 'guard', alias: ['autoguard', 'antispam'], category: G, owner: true,
     `Bad-Word Mute: *${c.settings.badWords?.enabled !== false ? 'ON' : 'OFF'}*\n` +
     `Spam Keywords: ${g.keywords.length ? g.keywords.map(k => `\`${k}\``).join(', ') : 'none'}\n\n` +
     `Commands:\n` +
-    `• ${c.prefix}guard on | off _(is group ke liye)_\n` +
+    `• ${c.prefix}guard on | off _(for this group)_\n` +
     `• ${c.prefix}guard global on | off\n` +
     `• ${c.prefix}guard links on | off\n` +
     `• ${c.prefix}guard add <word> | del <word>\n` +
@@ -157,7 +157,7 @@ cmd({ name: 'guard', alias: ['autoguard', 'antispam'], category: G, owner: true,
   );
 }});
 
-cmd({ name: 'badword', alias: ['badwords', 'profanity'], category: G, owner: true, desc: 'Gaali-galoch par auto-mute settings', run: c => {
+cmd({ name: 'badword', alias: ['badwords', 'profanity'], category: G, owner: true, desc: 'Auto-mute settings for abusive language', run: c => {
   const bw = c.settings.badWords;
   const sub = (c.args[0] || '').toLowerCase();
   const rest = c.args.slice(1).join(' ').trim().toLowerCase();
@@ -196,29 +196,29 @@ cmd({ name: 'badword', alias: ['badwords', 'profanity'], category: G, owner: tru
   );
 }});
 
-cmd({ name: 'muteuser', alias: ['chatban'], category: G, group: true, admin: true, botAdmin: true, desc: 'Kisi member ko group mein mute (chat ban) karo', run: async c => {
+cmd({ name: 'muteuser', alias: ['chatban'], category: G, group: true, admin: true, botAdmin: true, desc: 'Mute (chat ban) a member in the group', run: async c => {
   const t = c.target();
-  if (!t) return c.reply(`Mention/reply karein ya number likhein.\nMisal: ${c.prefix}muteuser @user 60`);
+  if (!t) return c.reply(`Mention/reply to a user or enter a number.\nExample: ${c.prefix}muteuser @user 60`);
   const minsArg = c.mentioned?.length ? c.args[1] : (c.quotedSender ? c.args[0] : c.args[1]);
   const mins = Math.max(0, Math.min(43200, Math.floor(+minsArg) || 0));
   const meta = await c.meta();
   const tNum = c.num(t);
   const p = meta.participants.find(x => [x.id, x.phoneNumber, x.lid].filter(Boolean).map(c.num).includes(tNum));
-  if (p?.admin) return c.reply('⛔ Group admin ko mute nahi kiya ja sakta.');
+  if (p?.admin) return c.reply('⛔ A group admin cannot be muted.');
   const altNum = p ? ([p.id, p.phoneNumber, p.lid].filter(Boolean).map(c.num).find(n => n !== tNum) || '') : '';
   c.settings.muted ||= {};
   c.settings.muted[c.from] ||= {};
   c.settings.muted[c.from][tNum] = { jid: t, alt: altNum, until: mins > 0 ? Date.now() + mins * 60000 : 0, reason: 'manual', at: Date.now() };
   c.save();
   await c.sock.sendMessage(c.from, {
-    text: `🔇 @${tNum} ko group mein *mute* kar diya gaya hai${mins > 0 ? ` (${mins} min)` : ''}. Ab inke messages auto-delete honge.`,
+    text: `🔇 @${tNum} has been *muted* in this group${mins > 0 ? ` (${mins} min)` : ''}. Their messages will be deleted automatically.`,
     mentions: [t],
   }, { quoted: c.m });
 }});
 
-cmd({ name: 'unmuteuser', alias: ['chatunban'], category: G, group: true, admin: true, desc: 'Muted member ko unmute karo', run: async c => {
+cmd({ name: 'unmuteuser', alias: ['chatunban'], category: G, group: true, admin: true, desc: 'Unmute a muted member', run: async c => {
   const t = c.target();
-  if (!t) return c.reply(`Mention/reply karein ya number likhein.\nMisal: ${c.prefix}unmuteuser @user`);
+  if (!t) return c.reply(`Mention/reply to a user or enter a number.\nExample: ${c.prefix}unmuteuser @user`);
   const tNum = c.num(t);
   const meta = await c.meta();
   const p = meta.participants.find(x => [x.id, x.phoneNumber, x.lid].filter(Boolean).map(c.num).includes(tNum));
@@ -233,30 +233,30 @@ cmd({ name: 'unmuteuser', alias: ['chatunban'], category: G, group: true, admin:
     }
     if (removed) c.save();
   }
-  if (!removed) return c.reply(`ℹ️ @${tNum} mute list mein nahi hai.`, { mentions: [t] });
-  await c.sock.sendMessage(c.from, { text: `🔊 @${tNum} ab group mein unmute ho gaye hain.`, mentions: [t] }, { quoted: c.m });
+  if (!removed) return c.reply(`ℹ️ @${tNum} is not on the mute list.`, { mentions: [t] });
+  await c.sock.sendMessage(c.from, { text: `🔊 @${tNum} has been unmuted in this group.`, mentions: [t] }, { quoted: c.m });
 }});
 
-cmd({ name: 'muted', category: G, group: true, admin: true, desc: 'Group ke muted members ki list', run: c => {
+cmd({ name: 'muted', category: G, group: true, admin: true, desc: 'List of muted members in the group', run: c => {
   const mMap = c.settings.muted?.[c.from] || {};
   const now = Date.now();
   const active = Object.entries(mMap).filter(([, v]) => v && (v.until === 0 || v.until > now));
-  if (!active.length) return c.reply('🔊 Is group mein koi member mute nahi hai.');
+  if (!active.length) return c.reply('🔊 No members are muted in this group.');
   const lines = active.map(([k, v], i) => `${i + 1}. +${v.alt || k} (${v.until ? Math.ceil((v.until - now) / 60000) + 'm left' : 'permanent'})`);
   c.reply(`🔇 *Muted Members (${active.length})*\n` + lines.join('\n') + `\n\nUnmute: ${c.prefix}unmuteuser @user`);
 }});
 
-cmd({ name: 'warnings', alias: ['warns'], category: G, group: true, admin: true, desc: 'Group ki active first-warnings dekhein', run: c => {
+cmd({ name: 'warnings', alias: ['warns'], category: G, group: true, admin: true, desc: 'View active first-warnings in the group', run: c => {
   const wMap = c.settings.warnings?.[c.from] || {};
   const list = Object.entries(wMap).filter(([, v]) => v?.count > 0);
-  if (!list.length) return c.reply('✅ Is group mein kisi par koi pending warning nahi hai.');
+  if (!list.length) return c.reply('✅ There are no pending warnings in this group.');
   const lines = list.map(([k, v], i) => `${i + 1}. +${v.alt || k} — ${v.reason || 'rule violation'}`);
   c.reply(`⚠️ *Active Last Warnings (${list.length})*\n` + lines.join('\n') + `\n\nReset: ${c.prefix}clearwarn @user`);
 }});
 
-cmd({ name: 'clearwarn', alias: ['unwarn'], category: G, group: true, admin: true, desc: 'Kisi member ki warning clear karein', run: async c => {
+cmd({ name: 'clearwarn', alias: ['unwarn'], category: G, group: true, admin: true, desc: 'Clear a member\'s warning', run: async c => {
   const t = c.target();
-  if (!t) return c.reply(`Mention/reply karein ya number likhein.\nMisal: ${c.prefix}clearwarn @user`);
+  if (!t) return c.reply(`Mention/reply to a user or enter a number.\nExample: ${c.prefix}clearwarn @user`);
   const tNum = c.num(t);
   const meta = await c.meta();
   const p = meta.participants.find(x => [x.id, x.phoneNumber, x.lid].filter(Boolean).map(c.num).includes(tNum));
@@ -271,20 +271,20 @@ cmd({ name: 'clearwarn', alias: ['unwarn'], category: G, group: true, admin: tru
     }
     if (cleared) c.save();
   }
-  if (!cleared) return c.reply(`ℹ️ @${tNum} par koi pending warning nahi hai.`, { mentions: [t] });
-  await c.sock.sendMessage(c.from, { text: `✅ @${tNum} ki warning clear kar di gayi hai.`, mentions: [t] }, { quoted: c.m });
+  if (!cleared) return c.reply(`ℹ️ @${tNum} has no pending warning.`, { mentions: [t] });
+  await c.sock.sendMessage(c.from, { text: `✅ The warning for @${tNum} has been cleared.`, mentions: [t] }, { quoted: c.m });
 }});
 
 cmd({ name: 'welcome', category: G, group: true, admin: true, desc: '👋 Welcome/Goodbye on/off', run: async c => {
   const v = (c.args[0] || '').toLowerCase();
-  if (!['on', 'off'].includes(v)) return c.reply(`${c.prefix}welcome on  ya  ${c.prefix}welcome off\nAbhi: ${c.settings.welcome[c.from] ? 'ON' : 'OFF'}`);
+  if (!['on', 'off'].includes(v)) return c.reply(`${c.prefix}welcome on  or  ${c.prefix}welcome off\nCurrent: ${c.settings.welcome[c.from] ? 'ON' : 'OFF'}`);
   c.settings.welcome[c.from] = v === 'on'; c.save();
   c.reply(`👋 Welcome/Goodbye: *${v.toUpperCase()}*`);
 }});
 
-cmd({ name: 'leave', category: G, group: true, owner: true, desc: 'Bot group chhode', run: async c => { await c.reply('👋 Bye!'); await c.sock.groupLeave(c.from); } });
+cmd({ name: 'leave', category: G, group: true, owner: true, desc: 'Make the bot leave the group', run: async c => { await c.reply('👋 Bye!'); await c.sock.groupLeave(c.from); } });
 
-cmd({ name: 'automention', alias: ['mention'], category: G, owner: true, desc: 'Sirf warnings ya keywords par owner ko mention karein', run: c => {
+cmd({ name: 'automention', alias: ['mention'], category: G, owner: true, desc: 'Mention the owner only on warnings or keywords', run: c => {
   const mn = c.settings.mention;
   const sub = (c.args[0] || '').toLowerCase();
   const rest = c.args.slice(1).join(' ').trim();
@@ -294,7 +294,7 @@ cmd({ name: 'automention', alias: ['mention'], category: G, owner: true, desc: '
   }
   if (sub === 'number') {
     const n = rest.replace(/\D/g, '');
-    if (n && n.length < 8) return c.reply('❌ Sahi number likhein country code ke sath, e.g. 923001234567');
+    if (n && n.length < 8) return c.reply('❌ Enter a valid number with country code, e.g. 15551234567');
     mn.number = n; c.save();
     return c.reply(`📞 Mention number set to: *${n ? '+' + n : 'Bot own number'}*`);
   }
@@ -323,19 +323,19 @@ cmd({ name: 'automention', alias: ['mention'], category: G, owner: true, desc: '
     `Text: ${mn.text}\n\n` +
     `Commands:\n` +
     `• ${c.prefix}automention on | off\n` +
-    `• ${c.prefix}automention number 923001234567\n` +
+    `• ${c.prefix}automention number 15551234567\n` +
     `• ${c.prefix}automention mode warnings | keywords\n` +
     `• ${c.prefix}automention keywords order, urgent\n` +
     `• ${c.prefix}automention cooldown 60`
   );
 }});
 
-cmd({ name: 'rules', alias: ['postrules'], category: G, desc: 'Group/Channel illegal-activity rules notice bhejo', run: async c => {
+cmd({ name: 'rules', alias: ['postrules'], category: G, desc: 'Send the Group/Channel illegal-activity rules notice', run: async c => {
   const arg = (c.args[0] || '').toLowerCase();
   if (arg === 'all') {
-    if (!c.isOwner) return c.reply('⛔ Sirf owner sab groups mein broadcast kar sakta hai.');
+    if (!c.isOwner) return c.reply('⛔ Only the owner can broadcast to all groups.');
     const r = await publishRules({ sock: c.sock, rules: c.settings.rules, target: 'all_groups' });
-    return c.reply(`✅ Rules notice *${r.sentCount}* admin groups mein bhej diya gaya.`);
+    return c.reply(`✅ Rules notice sent to *${r.sentCount}* admin groups.`);
   }
   if (c.isGroup) {
     await c.sock.sendMessage(c.from, { text: c.settings.rules.text });
@@ -344,15 +344,15 @@ cmd({ name: 'rules', alias: ['postrules'], category: G, desc: 'Group/Channel ill
   await c.reply(c.settings.rules.text);
 }});
 
-cmd({ name: 'setrules', category: G, owner: true, desc: 'Group/Channel rules notice text update karo', run: c => {
+cmd({ name: 'setrules', category: G, owner: true, desc: 'Update the Group/Channel rules notice text', run: c => {
   const body = c.text.slice(c.prefix.length + 8).trim();
-  if (!body) return c.reply(`Misal:\n${c.prefix}setrules ⚠️ Illegal activity aur unauthorized links ki ijazat nahi hai...`);
+  if (!body) return c.reply(`Example:\n${c.prefix}setrules ⚠️ Illegal activity and unauthorized links are not allowed...`);
   c.settings.rules.text = body.slice(0, 1500);
   c.save();
-  c.reply('✅ Rules notice update ho gaya.');
+  c.reply('✅ Rules notice updated.');
 }});
 
-cmd({ name: 'update', alias: ['notice'], category: G, owner: true, desc: 'Sab admin groups mein violation & rules notice bhejo (.update tag se mention)', run: async c => {
+cmd({ name: 'update', alias: ['notice'], category: G, owner: true, desc: 'Send a violation & rules notice to all admin groups (use .update tag to mention everyone)', run: async c => {
   const escP = c.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let body = c.text.replace(new RegExp('^' + escP + '(?:update|notice)\\s*', 'i'), '').trim();
   const tagAll = /^tag(?:\s|$)/i.test(body);
@@ -361,16 +361,16 @@ cmd({ name: 'update', alias: ['notice'], category: G, owner: true, desc: 'Sab ad
     sock: c.sock, rules: c.settings.rules, target: 'all_groups',
     updateText: body, includeRule: true, tagAll,
   });
-  if (!r.sentCount) return c.reply('ℹ️ Koi aisa group nahi mila jahan bot admin ho.');
-  await c.reply(`📢 Violation & Rules Notice *${r.sentCount}* admin group(s) mein bhej diya gaya hai${tagAll ? ' (members tagged)' : ''}.`);
+  if (!r.sentCount) return c.reply('ℹ️ No group found where the bot is an admin.');
+  await c.reply(`📢 Violation & Rules Notice sent to *${r.sentCount}* admin group(s)${tagAll ? ' (members tagged)' : ''}.`);
 }});
 
-cmd({ name: 'postupdate', alias: ['postchannel'], category: G, owner: true, desc: 'Group ya Channel mein update + rules post karo', run: async c => {
+cmd({ name: 'postupdate', alias: ['postchannel'], category: G, owner: true, desc: 'Post an update + rules to a Group or Channel', run: async c => {
   const body = c.text.replace(new RegExp('^' + c.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:postupdate|postchannel)\\s*', 'i'), '').trim();
   if (!body) {
     return c.reply(
-      `Misal (Group mein):\n${c.prefix}postupdate Naya server update aa gaya hai!\n\n` +
-      `Misal (Channel par):\n${c.prefix}postchannel https://whatsapp.com/channel/... | Naya update aa gaya hai!`
+      `Example (in a Group):\n${c.prefix}postupdate A new server update is available!\n\n` +
+      `Example (on a Channel):\n${c.prefix}postchannel https://whatsapp.com/channel/... | A new update is available!`
     );
   }
   if (body.includes('|') || c.text.toLowerCase().startsWith(c.prefix + 'postchannel')) {
@@ -383,13 +383,13 @@ cmd({ name: 'postupdate', alias: ['postchannel'], category: G, owner: true, desc
     const res = await publishRules({ sock: c.sock, rules: c.settings.rules, target: 'channel', channelInput: ch, updateText, includeRule: true });
     c.settings.rules.channelJid = res.targetJid;
     c.save();
-    return c.reply(`✅ Update + Rules WhatsApp Channel par post ho gaya!`);
+    return c.reply(`✅ Update + Rules posted to the WhatsApp Channel!`);
   }
-  if (!c.isGroup) return c.reply(`Channel link dein ya command kisi group mein chalayein.\nMisal: ${c.prefix}postchannel https://whatsapp.com/channel/... | Update`);
+  if (!c.isGroup) return c.reply(`Provide a Channel link or run this command inside a group.\nExample: ${c.prefix}postchannel https://whatsapp.com/channel/... | Update`);
   await publishRules({ sock: c.sock, rules: c.settings.rules, target: 'group', currentGroupJid: c.from, updateText: body, includeRule: true });
 }});
 
-cmd({ name: 'group', alias: ['admin', 'mygroups', 'admingroups'], category: G, owner: true, desc: 'Jin groups mein aap admin hain unke naam aur links dikhao', run: async c => {
+cmd({ name: 'group', alias: ['admin', 'mygroups', 'admingroups'], category: G, owner: true, desc: 'Show the names and links of groups where you are an admin', run: async c => {
   const groups = await c.sock.groupFetchAllParticipating();
   const entries = Object.entries(groups || {});
   const botNums = new Set([c.num(c.sock.user?.id), c.num(c.sock.user?.lid)].filter(Boolean));
@@ -428,7 +428,7 @@ cmd({ name: 'group', alias: ['admin', 'mygroups', 'admingroups'], category: G, o
   }
 
   if (!found.length) {
-    return c.reply(`ℹ️ Abhi aap kisi bhi group mein admin nahi hain (Total groups: *${entries.length}*).`);
+    return c.reply(`ℹ️ You are not an admin in any group right now (Total groups: *${entries.length}*).`);
   }
 
   const lines = found.map((x, i) =>

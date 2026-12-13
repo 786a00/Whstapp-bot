@@ -13,6 +13,16 @@ const appRoot = path.resolve(__dirname);
 const DATA_DIR = resolveDataDir();
 const DATA_DIR_PERSISTENT = DATA_DIR !== appRoot && !DATA_DIR.startsWith(appRoot + path.sep);
 
+// Store currency (prices, orders, panel and bot messages). Binance Pay charges the same amount in USDT.
+const CURRENCY_CODE = String(process.env.CURRENCY || 'USD').trim().toUpperCase() || 'USD';
+const CURRENCY_SYMBOLS = { USD: '$', USDT: '$', EUR: '\u20ac', GBP: '\u00a3', INR: '\u20b9', PKR: 'Rs ', AED: 'AED ' };
+const CURRENCY_SYMBOL = CURRENCY_SYMBOLS[CURRENCY_CODE] ?? CURRENCY_CODE + ' ';
+const ZERO_DEC = ['PKR', 'INR'].includes(CURRENCY_CODE);
+function money(n) {
+  const v = Number(n || 0);
+  return CURRENCY_SYMBOL + (ZERO_DEC && Number.isInteger(v) ? String(v) : v.toFixed(2));
+}
+
 module.exports = {
   BOT_NAME: process.env.BOT_NAME || 'iKickPro',
   PREFIX: process.env.PREFIX || '.',
@@ -21,6 +31,7 @@ module.exports = {
   MAX_SESSIONS: +process.env.MAX_SESSIONS || 100,
   DATA_DIR,
   DATA_DIR_PERSISTENT,
+  CURRENCY_CODE, CURRENCY_SYMBOL, CURRENCY_ZERO_DEC: ZERO_DEC, money,
   resolveDataDir,
   MODE: process.env.MODE || 'public',
   // Public https address of this server, e.g. https://bot.example.com  (needed for payment links / gateway callbacks)

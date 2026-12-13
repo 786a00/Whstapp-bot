@@ -1,67 +1,163 @@
-// Tool-rental store: customers buy a tool account on WhatsApp, pay (JazzCash link or manual TID), get username/password.
+// Tool-rental store: customers buy a digital account on WhatsApp, pay via Binance Pay (auto-verified), JazzCash, or manual TID.
 const { cmd } = require('../lib/commands');
 const D = require('../lib/db'); const { db } = D;
 const pay = require('../lib/pay');
+const binance = require('../lib/binance');
 const config = require('../config');
 const ST = 'store';
-const STATUS = { pending: '⏳ Payment ka intezar', review: '🔎 Verify ho rahi hai', paid: '💰 Paid (stock ka intezar)', delivered: '✅ Delivered', failed: '❌ Failed', rejected: '🚫 Rejected' };
-const methods = a => { const g = D.gateway(a), m = []; if (g.jazzcash?.enabled && g.jazzcash.merchantId && D.getPublicUrl()) m.push('jazzcash'); if (g.manual) m.push('manual'); return m; };
 
-cmd({ name: 'store', alias: ['tools', 'rent'], category: ST, desc: 'Available tools aur rates', run: c => {
+const STATUS = {
+  pending: '⏳ Awaiting payment',
+  review: '🔎 Under verification',
+  paid: '💰 Paid (awaiting stock)',
+  delivered: '✅ Delivered',
+  failed: '❌ Failed / Expired',
+  rejected: '🚫 Rejected',
+};
+
+function methods(a) {
+  const g = D.gateway(a);
+  const m = [];
+  if (g.binance?.enabled && g.binance.apiKey && g.binance.apiSecret) m.push('binance');
+  if (g.jazzcash?.enabled && g.jazzcash.merchantId && D.getPublicUrl()) m.push('jazzcash');
+  if (g.manual) m.push('manual');
+  return m;
+}
+
+cmd({ name: 'store', alias: ['tools', 'rent'], category: ST, desc: 'Browse available tools & pricing', run: c => {
   const list = db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id);
-  if (!list.length) return c.reply('Abhi koi tool available nahi.');
-  c.reply('🛒 *Tools*\n\n' + list.map(p => `*${p.id}.* ${p.name}\n   💵 Rs ${p.price}${p.days ? ' / ' + p.days + ' din' : ''} — ${D.stockCount(p.id) ? '✅ available' : '❌ stock khatam'}${p.description ? '\n   ' + p.description : ''}`).join('\n\n') + `\n\nKharidne ke liye: *${c.prefix}buy <number>*`);
+  if (!list.length) return c.reply('No tools are currently available in the store.');
+  c.reply(
+    '🛒 *Available Tools*\n\n' +
+    list.map(p =>
+      `*${p.id}.* ${p.name}\n   💵 ${config.money(p.price)}${p.days ? ` / ${p.days} day${p.days === 1 ? '' : 's'}` : ''} — ${D.stockCount(p.id) ? '✅ In stock' : '❌ Out of stock'}` +
+      (p.description ? '\n   ' + p.description : '')
+    ).join('\n\n') +
+    `\n\nTo purchase: *${c.prefix}buy <number>*`
+  );
 }});
-cmd({ name: 'buy', category: ST, desc: 'Tool kharido: .buy 1', run: async c => {
-  if (c.isGroup) return c.reply('🔒 Kharidari sirf private chat mein karein (taake account safe rahe).');
+
+cmd({ name: 'buy', category: ST, desc: 'Buy a tool: .buy 1', run: async c => {
+  if (c.isGroup) return c.reply('🔒 Please purchase in private chat so your account credentials stay private.');
   const p = D.product(+c.args[0]);
-  if (!p || p.admin_id !== c.admin.id || !p.active) return c.reply(`Tool nahi mila. List dekhne ke liye ${c.prefix}store`);
-  if (!D.stockCount(p.id)) return c.reply('😔 Is tool ka stock abhi khatam hai.');
+  if (!p || p.admin_id !== c.admin.id || !p.active) return c.reply(`Tool not found. Browse available tools with ${c.prefix}store`);
+  if (!D.stockCount(p.id)) return c.reply('😔 This tool is currently out of stock.');
   const m = methods(c.admin);
-  if (!m.length) return c.reply('Payment method abhi set nahi. Owner se rabta karein.');
-  if (db.prepare("SELECT COUNT(*) n FROM orders WHERE admin_id=? AND chat_jid=? AND status IN ('pending','review') AND created>?").get(c.admin.id, c.from, Date.now() - 86400000).n >= 3)
-    return c.reply('Aap ke 3 orders pehle se pending hain. Pehle unhe mukammal karein (.myorders).');
-  const provider = (c.args[1] || '').toLowerCase() === 'manual' && m.includes('manual') ? 'manual' : m[0];
+  if (!m.length) return c.reply('No payment method is configured yet. Please contact the owner.');
+  if (db.prepare("SELECT COUNT(*) n FROM orders WHERE admin_id=? AND chat_jid=? AND status IN ('pending','review') AND created>?").get(c.admin.id, c.from, Date.now() - 86400000).n >= 3) {
+    return c.reply(`You already have 3 pending orders. Please complete or check them first (${c.prefix}myorders).`);
+  }
+
+  const reqMethod = (c.args[1] || '').toLowerCase();
+  const provider = m.includes(reqMethod) ? reqMethod : m[0];
   const o = D.createOrder({ admin_id: c.admin.id, product_id: p.id, chat_jid: c.from, amount: p.price, provider });
-  if (provider === 'jazzcash')
-    return c.reply(`🧾 *Order ${o.id}*\n${p.name} — Rs ${p.price}\n\n💳 JazzCash se pay karein:\n${D.getPublicUrl()}/pay/${o.id}\n\nPayment hote hi account yahin mil jayega.` + (m.includes('manual') ? `\n\nYa manual: ${c.prefix}buy ${p.id} manual` : ''));
-  c.reply(`🧾 *Order ${o.id}*\n${p.name} — Rs ${p.price}\n\n${D.gateway(c.admin).manual}\n\nPayment ke baad likhein:\n*${c.prefix}paid ${o.id} <Transaction ID>*`);
+
+  if (provider === 'binance') {
+    const g = D.gateway(c.admin);
+    try {
+      const bp = await binance.createOrder(g.binance, { tradeNo: o.id, amount: p.price, goodsName: p.name });
+      db.prepare('UPDATE orders SET gw_ref=?, pay_url=? WHERE id=?').run(bp.prepayId || '', bp.checkoutUrl || '', o.id);
+      const curr = binance.currencyOf(g.binance);
+      const altManual = m.includes('manual') ? `\n\nOr pay manually: *${c.prefix}buy ${p.id} manual*` : '';
+      return c.reply(
+        `🧾 *Order ${o.id}*\n${p.name} — *${config.money(p.price)}* (${curr})\n\n` +
+        `🟡 *Pay securely with Binance Pay:*\n${bp.checkoutUrl}\n\n` +
+        `⚡ Payment is verified automatically — once paid, your account details will be sent here automatically.\n` +
+        `Instant check: *${c.prefix}verify ${o.id}*${altManual}`
+      );
+    } catch (e) {
+      db.prepare("UPDATE orders SET status='failed', note=? WHERE id=?").run(String(e.message || e).slice(0, 120), o.id);
+      const fallback = m.includes('manual') ? `\n\nYou can still use manual payment: *${c.prefix}buy ${p.id} manual*` : '';
+      return c.reply(`❌ Could not create Binance Pay checkout: ${e.message}${fallback}`);
+    }
+  }
+
+  if (provider === 'jazzcash') {
+    return c.reply(
+      `🧾 *Order ${o.id}*\n${p.name} — ${config.money(p.price)}\n\n` +
+      `💳 Pay via online checkout:\n${D.getPublicUrl()}/pay/${o.id}\n\n` +
+      `Your account will be delivered here automatically as soon as payment completes.` +
+      (m.includes('manual') ? `\n\nOr manual payment: ${c.prefix}buy ${p.id} manual` : '')
+    );
+  }
+
+  c.reply(
+    `🧾 *Order ${o.id}*\n${p.name} — ${config.money(p.price)}\n\n` +
+    `${D.gateway(c.admin).manual}\n\n` +
+    `After sending payment, submit your transaction ID:\n*${c.prefix}paid ${o.id} <Transaction ID>*`
+  );
 }});
-cmd({ name: 'paid', category: ST, desc: 'Manual payment: .paid ORDER TID', run: async c => {
+
+cmd({ name: 'verify', alias: ['checkpay', 'checkorder'], category: ST, desc: 'Verify a Binance Pay order immediately (.verify ORDER)', run: async c => {
+  const id = (c.args[0] || '').toUpperCase();
+  const o = D.order(id);
+  if (!o || o.admin_id !== c.admin.id || (!c.isOwner && o.chat_jid !== c.from)) {
+    return c.reply(`Order not found. Example: ${c.prefix}verify O1A2B3C4`);
+  }
+  if (o.provider !== 'binance') {
+    return c.reply(`Order *${o.id}* status: ${STATUS[o.status] || o.status}`);
+  }
+  const r = await pay.verifyBinanceOrder(o.id);
+  if (r.err) return c.reply(`❌ Verification error: ${r.err}`);
+  if (r.already) return c.reply(`✅ Order *${o.id}* is already delivered. Use *${c.prefix}resend ${o.id}* to view your credentials.`);
+  if (r.paid) {
+    return c.reply(r.nostock
+      ? `✅ Payment confirmed for *${o.id}*, awaiting stock restock.`
+      : `✅ Payment verified via Binance Pay! Credentials for *${o.id}* have been delivered.`);
+  }
+  c.reply(`⏳ Order *${o.id}* status on Binance Pay: *${r.status || 'PENDING'}*. Complete the payment in your Binance app and check again.`);
+}});
+
+cmd({ name: 'paid', category: ST, desc: 'Submit manual payment TID: .paid ORDER TID', run: async c => {
   const [id, tid] = [(c.args[0] || '').toUpperCase(), c.args[1] || ''];
   const o = D.order(id);
-  if (!o || o.admin_id !== c.admin.id || o.chat_jid !== c.from) return c.reply(`Order nahi mila. Misal: ${c.prefix}paid O1A2B3C4 12345678`);
-  if (o.provider !== 'manual') return c.reply('Is order ki payment payment-link se hoti hai; link kholein.');
-  if (o.status !== 'pending') return c.reply('Is order ki halat: ' + STATUS[o.status]);
-  if (!/^[A-Za-z0-9-]{6,30}$/.test(tid)) return c.reply('Transaction ID (TID) sahi likhein.');
-  if (db.prepare("SELECT 1 FROM orders WHERE admin_id=? AND UPPER(txn)=UPPER(?) AND id!=?").get(c.admin.id, tid, o.id)) return c.reply('❌ Yeh TID pehle use ho chuki hai.');
+  if (!o || o.admin_id !== c.admin.id || o.chat_jid !== c.from) return c.reply(`Order not found. Example: ${c.prefix}paid O1A2B3C4 12345678`);
+  if (o.provider === 'binance') return c.reply(`🟡 Order *${o.id}* uses Binance Pay auto-verification.\nCheck now with: *${c.prefix}verify ${o.id}*`);
+  if (o.provider !== 'manual') return c.reply('This order uses an online payment link; please open the checkout link to pay.');
+  if (o.status !== 'pending') return c.reply('Current order status: ' + (STATUS[o.status] || o.status));
+  if (!/^[A-Za-z0-9-]{6,30}$/.test(tid)) return c.reply('Please enter a valid Transaction ID (6-30 letters/numbers).');
+  if (db.prepare('SELECT 1 FROM orders WHERE admin_id=? AND UPPER(txn)=UPPER(?) AND id!=?').get(c.admin.id, tid, o.id)) {
+    return c.reply('❌ This Transaction ID has already been used.');
+  }
   db.prepare("UPDATE orders SET txn=?, status='review' WHERE id=?").run(tid, o.id);
-  await c.reply('🔎 Shukriya! Aap ki payment verify ho rahi hai, jaldi account mil jayega.');
+  await c.reply('🔎 Thank you! Your payment is under verification and your account will be sent shortly.');
   const me = c.sock.user.id.split(':')[0].split('@')[0] + '@s.whatsapp.net';
-  await c.sock.sendMessage(me, { text: `💰 *Naya payment claim*\nOrder: ${o.id}\nTool: ${D.product(o.product_id).name}\nRs ${o.amount}\nTID: ${tid}\nCustomer: +${c.num(c.from)}\n\nApna account check karke:\n${c.prefix}approve ${o.id}\nYa: ${c.prefix}reject ${o.id}` });
+  await c.sock.sendMessage(me, {
+    text: `💰 *New Payment Claim*\nOrder: ${o.id}\nProduct: ${D.product(o.product_id).name}\nAmount: ${config.money(o.amount)}\nTID: ${tid}\nCustomer: +${c.num(c.from)}\n\nVerify your account and run:\n${c.prefix}approve ${o.id}\nOr: ${c.prefix}reject ${o.id}`,
+  });
 }});
-cmd({ name: 'myorders', category: ST, desc: 'Meray orders', run: c => {
+
+cmd({ name: 'myorders', category: ST, desc: 'View your recent orders', run: c => {
   const r = db.prepare('SELECT o.*, p.name pn FROM orders o JOIN products p ON p.id=o.product_id WHERE o.admin_id=? AND o.chat_jid=? ORDER BY o.created DESC LIMIT 5').all(c.admin.id, c.from);
-  c.reply(r.length ? r.map(o => `*${o.id}* ${o.pn} — Rs ${o.amount}\n${STATUS[o.status] || o.status}${o.expires_at ? '\n⏳ Khatam: ' + new Date(o.expires_at).toLocaleDateString('en-GB') : ''}`).join('\n\n') + `\n\nAccount dobara chahiye: ${c.prefix}resend <order>` : 'Koi order nahi.');
+  c.reply(r.length
+    ? r.map(o =>
+        `*${o.id}* ${o.pn} — ${config.money(o.amount)}\n${STATUS[o.status] || o.status}` +
+        (o.expires_at ? '\n⏳ Expires: ' + new Date(o.expires_at).toLocaleDateString('en-US') : '')
+      ).join('\n\n') + `\n\nResend credentials: ${c.prefix}resend <order>`
+    : 'You have no orders yet.');
 }});
-cmd({ name: 'resend', category: ST, desc: 'Account details dobara', run: async c => {
+
+cmd({ name: 'resend', category: ST, desc: 'Resend delivered account details', run: async c => {
   const o = D.order((c.args[0] || '').toUpperCase());
-  if (!o || o.admin_id !== c.admin.id || o.chat_jid !== c.from || o.status !== 'delivered') return c.reply('Delivered order nahi mila.');
+  if (!o || o.admin_id !== c.admin.id || o.chat_jid !== c.from || o.status !== 'delivered') return c.reply('Delivered order not found.');
   await c.reply(pay.credText(o, D.product(o.product_id), db.prepare('SELECT * FROM stock WHERE id=?').get(o.stock_id)));
 }});
-cmd({ name: 'approve', category: ST, owner: true, desc: 'Manual payment confirm + account bhejo', run: async c => {
+
+cmd({ name: 'approve', category: ST, owner: true, desc: 'Approve payment and send credentials', run: async c => {
   const o = D.order((c.args[0] || '').toUpperCase());
-  if (!o || o.admin_id !== c.admin.id) return c.reply('Order nahi mila.');
+  if (!o || o.admin_id !== c.admin.id) return c.reply('Order not found.');
   const r = await pay.deliver(o.id);
-  c.reply(r.err ? '❌ ' + r.err : r.already ? 'Pehle hi delivered hai.' : r.nostock ? '⚠️ Stock khatam, pehle stock add karein.' : '✅ Customer ko account bhej diya.');
+  c.reply(r.err ? '❌ ' + r.err : r.already ? 'Already delivered.' : r.nostock ? '⚠️ Out of stock. Please add stock first.' : '✅ Credentials delivered to customer.');
 }});
-cmd({ name: 'reject', category: ST, owner: true, desc: 'Payment reject', run: async c => {
+
+cmd({ name: 'reject', category: ST, owner: true, desc: 'Reject a pending order', run: async c => {
   const o = D.order((c.args[0] || '').toUpperCase());
-  if (!o || o.admin_id !== c.admin.id || o.status === 'delivered') return c.reply('Order nahi mila / reject nahi ho sakta.');
+  if (!o || o.admin_id !== c.admin.id || o.status === 'delivered') return c.reply('Order not found or cannot be rejected.');
   db.prepare("UPDATE orders SET status='rejected' WHERE id=?").run(o.id);
-  await c.sock.sendMessage(o.chat_jid, { text: `❌ Order ${o.id} ki payment verify nahi ho saki. Masla ho to rabta karein.` });
+  await c.sock.sendMessage(o.chat_jid, { text: `❌ Payment for Order ${o.id} could not be verified. Please contact the owner if you have any questions.` });
   c.reply('🚫 Rejected.');
 }});
+
 cmd({ name: 'addstock', category: ST, owner: true, desc: '.addstock <toolNo> user:pass', run: c => {
   const p = D.product(+c.args[0]), line = c.args.slice(1).join(' '), i = line.indexOf(':');
   if (!p || p.admin_id !== c.admin.id || i < 1) return c.reply(`${c.prefix}addstock 1 username:password`);

@@ -23,5 +23,10 @@ Select **Node 22+** (recommended for zero-compile built-in `node:sqlite`, zero n
    - **NEVER** run `node index.js` inside a Cron Job (causes `440 Connection Replaced`, `SQLITE_BUSY`, and 30-min kills).
 4. **Honest Shared-Hosting Caveat:** Keeping `DATA_DIR` outside `hbuilds` + 1-min `/health` cron prevents data wipes and minimizes HTTP-idle sleep without buying a VPS. However, if Hostinger performs a shared server maintenance/RAM/NPROC restart, there can be a ~1-minute reconnect pause until the next `/health` ping auto-restores saved WhatsApp sessions. For zero-gap 24/7 SLA, move later to a KVM VPS with PM2 or Docker (`restart: unless-stopped`).
 
+## International & Binance Pay Setup
+- Default display currency is `USD` (`$`), configurable via `CURRENCY` (`USD`, `USDT`, `EUR`, `GBP`, `INR`, `PKR`, `AED`).
+- Enable **Binance Pay (Automatic API Verification)** inside **Payments** using your Binance Merchant API Key (Certificate SN) & Secret Key, choose checkout currency (`USDT` / `USDC` / `BNB` / `ETH` / `BTC` / `FDUSD`), click **Test Binance API**, and save.
+- Customers run `.buy <id>` in WhatsApp DM to receive a Binance Pay checkout link; orders are verified automatically every 20 seconds via signed Binance Order Query API (or immediately on webhook `/pay/webhook/binance` or `.verify <orderId>`), and credentials auto-deliver once `PAID`.
+
 ## Commands & Guard
-`.menu` · `.store` · `.buy` · `.kick` · `.kickall` · `.group` · `.admin` · `.update` · `.guard` · `.badword` · `.rules`
+`.menu` · `.store` · `.buy` · `.verify` · `.kick` · `.kickall` · `.group` · `.admin` · `.update` · `.guard` · `.badword` · `.rules`

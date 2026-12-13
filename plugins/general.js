@@ -33,11 +33,14 @@ function visibleCategories(c) {
   return ordered;
 }
 
+const brandName = c => String(c.settings?.brandName || '').trim() || config.BOT_NAME;
+
 function headerBlock(c, total) {
+  const brand = brandName(c);
   const react = c.settings.react === undefined ? '✅' : c.settings.react;
   const guard = c.settings.guard?.enabled !== false ? 'ON' : 'OFF';
   return (
-    `⚡ *${config.BOT_NAME}* · v${pkg.version}\n` +
+    `⚡ *${brand}* · v${pkg.version}\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
     `Prefix: \`${c.prefix}\`  •  Mode: \`${c.settings.mode}\`\n` +
     `React: ${react || 'OFF'}  •  Guard: \`${guard}\`  •  Cmds: *${total}*\n` +
@@ -46,11 +49,12 @@ function headerBlock(c, total) {
 }
 
 function formatCategoryScreen(c, cat) {
+  const brand = brandName(c);
   const rows = cat.cmds.map(x =>
     `  ▸ *${c.prefix}${x.name}*${x.owner ? ' 🔒' : ''}${x.desc ? `\n     _${x.desc}_` : ''}`
   ).join('\n');
   return (
-    `${cat.icon} *${cat.label}* (${cat.cmds.length})\n` +
+    `${cat.icon} *${cat.label}* (${cat.cmds.length}) · _${brand}_\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
     `${rows}\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
@@ -81,7 +85,7 @@ function formatAppHome(c, cats) {
     `${lines}\n\n` +
     `*0.* 📋 *View All Commands*\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
-    `💡 Example: *${c.prefix}menu 2* ya sirf *2* likhein`
+    `💡 Example: *${c.prefix}menu 2* or just type *2*`
   );
 }
 
@@ -98,7 +102,7 @@ cmd({ name: 'menu', alias: ['help', 'commands'], desc: 'App-style command menu',
     const picked = idx >= 0 ? cats[idx] : cats.find(x => x.key === arg || x.label.toLowerCase().includes(arg));
     if (!picked) {
       c.markMenuOpen();
-      return c.reply(`❌ Section nahi mila.\n\n` + formatAppHome(c, cats));
+      return c.reply(`❌ Section not found.\n\n` + formatAppHome(c, cats));
     }
     c.markMenuOpen();
     return c.reply(formatCategoryScreen(c, picked));
@@ -112,7 +116,7 @@ cmd({ name: 'menu', alias: ['help', 'commands'], desc: 'App-style command menu',
       const total = cats.reduce((n, x) => n + x.cmds.length, 0);
       await c.sock.sendMessage(c.from, {
         interactive: {
-          header: { title: `${config.BOT_NAME} · v${pkg.version}` },
+          header: { title: `${brandName(c)} · v${pkg.version}` },
           body: `Prefix: ${c.prefix} • Mode: ${c.settings.mode} • Commands: ${total}`,
           footer: 'Select a category to open commands',
           nativeFlow: {
@@ -146,16 +150,16 @@ cmd({ name: 'ping', desc: 'Speed check', run: async c => {
   if (r?.key) await c.sock.sendMessage(c.from, { text: `🏓 Pong! ${Date.now() - t}ms`, edit: r.key });
 }});
 
-cmd({ name: 'alive', desc: 'Bot chal raha hai?', run: c => c.reply(`✅ *${config.BOT_NAME} v${pkg.version}* online hai!\nType *${c.prefix}menu* to open App Menu.`) });
-cmd({ name: 'runtime', alias: ['uptime'], desc: 'Bot kitni der se on hai', run: c => c.reply('⏱ ' + fmt(Date.now() - start)) });
-cmd({ name: 'owner', desc: 'Owner ka contact', run: async c => {
+cmd({ name: 'alive', desc: 'Check if the bot is online', run: c => c.reply(`✅ *${brandName(c)} v${pkg.version}* is online!\nType *${c.prefix}menu* to open the App Menu.`) });
+cmd({ name: 'runtime', alias: ['uptime'], desc: 'How long the bot has been running', run: c => c.reply('⏱ ' + fmt(Date.now() - start)) });
+cmd({ name: 'owner', desc: 'Owner contact', run: async c => {
   const n = c.num(c.sock.user.id);
   const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:Owner\nTEL;type=CELL;waid=${n}:+${n}\nEND:VCARD`;
   await c.sock.sendMessage(c.from, { contacts: { displayName: 'Owner', contacts: [{ vcard }] } }, { quoted: c.m });
 }});
-cmd({ name: 'time', desc: 'Waqt (e.g. .time Asia/Karachi)', run: c => {
-  const tz = c.args[0] || 'Asia/Karachi';
-  try { c.reply('🕒 ' + new Date().toLocaleString('en-GB', { timeZone: tz, dateStyle: 'full', timeStyle: 'medium' }) + `\n(${tz})`); }
-  catch { c.reply('❌ Timezone galat hai. Misal: Asia/Karachi, Asia/Dubai, Europe/London'); }
+cmd({ name: 'time', desc: 'Current time (e.g. .time UTC)', run: c => {
+  const tz = c.args[0] || 'UTC';
+  try { c.reply('🕒 ' + new Date().toLocaleString('en-US', { timeZone: tz, dateStyle: 'full', timeStyle: 'medium' }) + `\n(${tz})`); }
+  catch { c.reply('❌ Invalid timezone. Example: UTC, America/New_York, Europe/London, Asia/Dubai'); }
 }});
-cmd({ name: 'about', desc: 'Bot aur version ki maloomat', run: c => c.reply(`*${config.BOT_NAME} v${pkg.version}* — multi-user WhatsApp bot.\nStable SQLite session + QR/Pairing Code login.`) });
+cmd({ name: 'about', desc: 'Bot and version information', run: c => c.reply(`*${brandName(c)} v${pkg.version}* — multi-user WhatsApp bot.\nStable SQLite session + QR/Pairing Code login.`) });

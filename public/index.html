@@ -109,12 +109,12 @@ const P={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=(n,s=18)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]||''}</svg>`;
-const money=n=>'Rs '+Number(n||0).toLocaleString('en-US');
-const fd=ms=>ms?new Date(ms).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'—';
-const fdt=ms=>ms?new Date(ms).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+const money=n=>{const v=Number(n||0),sym=me?.currencySymbol||'$',z=['Rs ','\u20b9'].includes(sym);return sym+(z&&Number.isInteger(v)?v.toLocaleString('en-US'):v.toFixed(2))};
+const fd=ms=>ms?new Date(ms).toLocaleDateString('en-US',{day:'2-digit',month:'short',year:'numeric'}):'—';
+const fdt=ms=>ms?new Date(ms).toLocaleString('en-US',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
 const daysLeft=ms=>Math.ceil((ms-Date.now())/864e5);
 const val=id=>{const e=document.getElementById(id);return e?e.value:''};
-let me=null,pubCfg={allowSignup:true,defaultSignupDays:0,version:'2.1.0'},authTab='login',timers={},waMode='qr',waPrefix='92',waKey='',waTick=null;
+let me=null,pubCfg={allowSignup:true,defaultSignupDays:0,version:'2.1.0'},authTab='login',timers={},waMode='qr',waPrefix='1',waKey='',waTick=null;
 
 /* ---------- helpers ---------- */
 function toast(t,type='ok'){const e=document.createElement('div');e.className='toast '+(type==='err'?'err':'');e.innerHTML=(type==='err'?ic('alert',16):ic('check',16))+'<span>'+esc(t)+'</span>';$('#toasts').appendChild(e);setTimeout(()=>e.remove(),3400)}
@@ -151,11 +151,11 @@ async function showLogin(){
     $('#root').innerHTML=`<div class="login"><div class="card"><div class="logo">${ic('bolt',28)}</div><h1>${esc(pubCfg.botName||'iKickPro')}</h1><p class="mut">${reg?'Create your own WhatsApp Bot & User Panel':'Sign in to your User or Admin Panel'}</p>
     ${su?`<div class="seg"><button type="button" id="tLog" class="${!reg?'on':''}">Sign In</button><button type="button" id="tReg" class="${reg?'on':''}">Create Account</button></div>`:''}
     ${reg?`
-      <div class="banner ok" style="font-size:13px">${ic('wa',18)}<div>Every account gets its own separate WhatsApp connection, all 77 bot commands, Auto-Guard & User Panel.</div></div>
-      <label class="field"><span>Full Name</span><input id="rn" maxlength="50" placeholder="e.g. Ali Khan"></label>
+      <div class="banner ok" style="font-size:13px">${ic('wa',18)}<div>Every account gets its own separate WhatsApp connection, custom brand, full bot commands, Auto-Guard & User Panel.</div></div>
+      <label class="field"><span>Full Name</span><input id="rn" maxlength="50" placeholder="e.g. Alex Morgan"></label>
       <div class="grid2">
-        <label class="field"><span>Username</span><input id="ru" autocapitalize="off" autocomplete="username" placeholder="e.g. alikhan"></label>
-        <label class="field"><span>WhatsApp No. (optional)</span><input id="rph" inputmode="numeric" placeholder="923001234567"></label>
+        <label class="field"><span>Username</span><input id="ru" autocapitalize="off" autocomplete="username" placeholder="e.g. alexmorgan"></label>
+        <label class="field"><span>WhatsApp No. (optional)</span><input id="rph" inputmode="numeric" placeholder="15551234567"></label>
       </div>
       <label class="field"><span>Password</span><div class="pw"><input id="rp" type="password" autocomplete="new-password" placeholder="Min 6 characters"><button type="button" id="rt">SHOW</button></div></label>
       <button class="btn pri block" id="rg">Create My Bot Account</button>
@@ -201,7 +201,8 @@ function openProfileModal(){
       <span class="badge"><code>@${esc(me.username)}</code></span>
     </div>
     <label class="field"><span>Display Name</span><input id="prn" maxlength="50" value="${esc(me.name)}"></label>
-    <label class="field"><span>Owner WhatsApp Number (for Admin mentions & commands)</span><input id="prph" inputmode="numeric" value="${esc(me.phone||'')}" placeholder="e.g. 923001234567"></label>
+    <label class="field"><span>Custom Bot & Panel Brand Name (white-label)</span><input id="prbn" maxlength="40" value="${esc(me.brandName||'')}" placeholder="Blank = default (${esc(me.defaultBotName||'iKickPro')})"></label>
+    <label class="field"><span>Owner WhatsApp Number (for Admin mentions & commands)</span><input id="prph" inputmode="numeric" value="${esc(me.phone||'')}" placeholder="e.g. 15551234567"></label>
     <hr style="border:0;border-top:1px solid var(--bd);margin:14px 0">
     <div style="font-size:13px;font-weight:700;margin-bottom:8px">Change Password (optional)</div>
     <div class="grid2">
@@ -211,7 +212,7 @@ function openProfileModal(){
     actions:[
       {label:'Cancel'},
       {label:'Save Changes',cls:'pri',fn:async()=>{
-        const body={name:val('prn'),phone:val('prph')};
+        const body={name:val('prn'),brandName:val('prbn'),phone:val('prph')};
         if(val('prnp')){body.currentPassword=val('prcp');body.newPassword=val('prnp')}
         const r=await api('/profile','POST',body);
         me={...me,...r.user};
@@ -227,11 +228,12 @@ function shell(){
   const dark=document.documentElement.dataset.theme==='dark';
   const rLbl=roleLabel(me.role);
   const topSub=me.name&&me.name.toLowerCase()!==rLbl.toLowerCase()?`${me.name} · ${rLbl}`:`@${me.username} · ${rLbl}`;
+  document.title=(me.botName||'iKickPro')+' · Control Panel';
   $('#root').innerHTML=`<div class="app"><aside class="side"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>${esc(me.botName||'iKickPro')}</b><small>${esc(rLbl)} · v${esc(me.version||'2.1.0')}</small></div></div>${items.map(link).join('')}<div class="sp"></div><a id="prof2">${ic('user',20)}<span>@${esc(me.username)}</span></a><a id="lo2">${ic('logout',20)}<span>Sign out</span></a></aside>
   <div><header class="top"><div class="top-in"><div class="brand"><div class="logo">${ic('bolt',20)}</div><div><b>${esc(me.botName||'iKickPro')}</b><small>${esc(topSub)}</small></div></div>
   <span class="pill" id="wpill"><i class="dot"></i><span><span class="wp">WhatsApp · </span><span>Status</span></span></span><button class="iconbtn" id="prof" title="My Account" aria-label="My Account">${ic('user',17)}</button><button class="iconbtn" id="th" aria-label="Toggle theme">${ic(dark?'sun':'moon',17)}</button><button class="iconbtn" id="lo" aria-label="Sign out">${ic('logout',17)}</button></div></header>
   <main id="main"></main></div><nav class="bnav">${items.map(mlink).join('')}</nav></div>`;
-  const out=()=>run(async()=>{await api('/signout','POST');me=null;showLogin()});$('#lo').onclick=out;$('#lo2').onclick=out;
+  const out=()=>run(async()=>{await api('/signout','POST');me=null;document.title=(pubCfg.botName||'iKickPro')+' · Control Panel';showLogin()});$('#lo').onclick=out;$('#lo2').onclick=out;
   $('#prof').onclick=openProfileModal;$('#prof2').onclick=openProfileModal;
   $('#th').onclick=()=>{const d=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=d;localStorage.setItem('ikp_theme',d);$('#th').innerHTML=ic(d==='dark'?'sun':'moon')};
   clearInterval(timers.pill);
@@ -254,7 +256,7 @@ async function boot(){try{me=await api('/me')}catch{return showLogin()}shell()}
 const subBanner=()=>{if(me.role==='super'||me.unlimited||me.expires_at===-1)return'';if(!me.running)return`<div class="banner bad">${ic('alert')}<div><b>Account paused.</b><br>Your subscription has ended or the account is suspended. The bot is not answering customers. Contact your provider to renew.</div></div>`;const d=daysLeft(me.expires_at);return d<=7?`<div class="banner warn">${ic('clock')}<div><b>${d<=0?'Expires today':d+' day'+(d>1?'s':'')+' left.'}</b><br>Renew soon so your bot keeps answering customers.</div></div>`:''};
 
 /* ---------- WhatsApp connect card ---------- */
-const COUNTRIES=[['92','🇵🇰 +92'],['91','🇮🇳 +91'],['880','🇧🇩 +880'],['971','🇦🇪 +971'],['966','🇸🇦 +966'],['44','🇬🇧 +44'],['1','🇺🇸 +1']];
+const COUNTRIES=[['1','🇺🇸 +1'],['44','🇬🇧 +44'],['971','🇦🇪 +971'],['966','🇸🇦 +966'],['91','🇮🇳 +91'],['92','🇵🇰 +92'],['880','🇧🇩 +880']];
 const STEPS=(code)=>`<ul class="steps"><li><i>1</i>Open WhatsApp → Settings → Linked Devices</li><li><i>2</i>Tap “Link a device”${code?' → “Link with phone number instead”':''}</li><li><i>3</i>${code?'Enter the code shown above':'Scan this QR code'}</li></ul>`;
 function fullNumber(){const raw=val('wph').replace(/\D/g,'');if(!raw)return'';return raw.startsWith(waPrefix)&&raw.length>waPrefix.length+6?raw:waPrefix+raw.replace(/^0+/,'')}
 function drawWA(s){
@@ -292,11 +294,12 @@ function activityRow(x,showAccount=false){
   return `<div class="row"><div class="l"><b>${acc}<span class="badge ${t[0]}">${t[1]}</span> ${esc(x.title)}</b><span class="mut" style="font-size:12.5px">${fdt(x.created)}${x.detail?' · '+esc(x.detail):''}${x.actor&&!showAccount?' · '+esc(x.actor):''}</span></div></div>`;
 }
 function orderRow(o,acts){
-  const st=STATUS[o.status]||['',o.status],can=['pending','review','paid','failed'].includes(o.status);
+  const st=STATUS[o.status]||['',o.status],can=['pending','review','paid','failed'].includes(o.status),canVer=acts&&o.provider==='binance'&&o.status==='pending';
   return `<div class="row"><div class="l"><b>${esc(o.product)} <span class="mut" style="font-weight:500">· ${esc(o.id)}</span></b><span class="mut" style="font-size:13px">+${esc(o.customer)} · ${esc(o.provider||'')} · ${fd(o.created)}${o.txn?' · TID '+esc(o.txn):''}${o.cred?' · '+esc(o.cred):''}</span>${o.note?`<div class="mut" style="font-size:12px">${esc(o.note)}</div>`:''}</div>
-  <div class="r"><b>${money(o.amount)}</b><span class="badge ${st[0]}">${st[1]}</span>${acts&&can?`<button class="btn pri sm" data-app="${esc(o.id)}">Approve</button><button class="btn danger sm" data-rej="${esc(o.id)}">Reject</button>`:''}</div></div>`}
+  <div class="r"><b>${money(o.amount)}</b><span class="badge ${st[0]}">${st[1]}</span>${canVer?`<button class="btn sm" data-ver="${esc(o.id)}">Verify API</button>`:''}${acts&&can?`<button class="btn pri sm" data-app="${esc(o.id)}">Approve</button><button class="btn danger sm" data-rej="${esc(o.id)}">Reject</button>`:''}</div></div>`}
 function bindOrders(reload){
   const m=$('#main');if(!m)return;
+  $$('[data-ver]',m).forEach(b=>b.onclick=()=>run(async()=>{const r=await api('/orders/'+b.dataset.ver+'/verify','POST');toast(r.result||'Checked');if(r.paid)reload()}));
   $$('[data-app]',m).forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('Only approve after you have confirmed the money in your account. The login details will be sent to the customer right away.','Approve & deliver')){const r=await api('/orders/'+b.dataset.app+'/approve','POST');toast(r.result);reload()}}));
   $$('[data-rej]',m).forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('The customer will be told the payment was not verified.','Reject',true)){await api('/orders/'+b.dataset.rej+'/reject','POST');reload()}}));
 }
@@ -310,7 +313,7 @@ function trafficChart(hourly){
 async function vHome(){
   const reqs=[api('/stats'),api('/gateway'),api('/products'),api('/orders'),me.role==='super'?api('/super/history?limit=6'):api('/history')];
   const [st,g,prods,orders,hist]=await Promise.all(reqs);
-  const hasPay=(g.jazzcash.enabled&&g.jazzcash.merchantId&&g.jazzcash.hasSalt)||!!g.manual;
+  const hasPay=(g.binance?.enabled&&g.binance.apiKey&&g.binance.hasSecret)||(g.jazzcash.enabled&&g.jazzcash.merchantId&&g.jazzcash.hasSalt)||!!g.manual;
   const todo=[['Link your own WhatsApp',$('#wpill')?.classList?.contains('ok'),'home'],['Configure Bot App & Auto-Guard',true,'commands'],['Add your first tool',prods.length>0,'products'],['Upload account stock',st.stock>0,'products'],['Set a payment method',hasPay,'payments']];
   const pf=st.platform;
   const tr=pf?.traffic;
@@ -399,7 +402,7 @@ function accountCard(x,pl,reload,epBase,isSup=false){
   const d=daysLeft(x.expires_at);
   const tone=!x.active?'bad':!x.running?'bad':unlim?'ok':d<=7?'warn':'ok';
   const badgeTxt=!x.active?'Suspended':!x.running?'Expired':unlim?'Unlimited':d+' days left';
-  return `<div class="card"><div class="ch" style="margin-bottom:8px"><div><h2>${esc(x.name)} ${roleBadge(x.role)}</h2><p class="sub">@${esc(x.username)}${x.phone?' · +'+esc(x.phone):''} · Joined ${fd(x.created)}</p></div><span class="badge ${tone}">${badgeTxt}</span></div>
+  return `<div class="card"><div class="ch" style="margin-bottom:8px"><div><h2>${esc(x.name)} ${roleBadge(x.role)} ${x.brandName?`<span class="badge blue">🏷️ ${esc(x.botName)}</span>`:''}</h2><p class="sub">@${esc(x.username)}${x.phone?' · +'+esc(x.phone):''} · Joined ${fd(x.created)}</p></div><span class="badge ${tone}">${badgeTxt}</span></div>
   <p class="mut" style="font-size:13px">${unlim?'No automatic expiry':(x.running?'Renews':'Ended')+': '+fd(x.expires_at)}${x.last_seen?' · Seen '+fdt(x.last_seen):''}<br>WhatsApp: <b>${esc(x.wa.state==='connected'?'+'+x.wa.number:x.wa.state==='closed'?'Reconnecting':x.wa.state)}</b> · ${x.usage?.waMsgs||0} msgs · ${x.usage?.waCmds||0} cmds · ${x.usage?.guardHits||0} guard · ${x.usage?.httpReqs||0} reqs<br>Store: ${x.orders} orders · ${money(x.revenue)} sales</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
     ${isSup?`<button class="btn sm" data-vh="${x.id}" data-n="${esc(x.username)}">History</button>`:''}
@@ -428,8 +431,8 @@ async function vResellers(){
   const [list,pl]=await Promise.all([api('/resellers'),api('/super/plans')]);
   main(`<div class="pagehead"><div><h1>My Resellers</h1><span class="mut" style="font-size:13px">Add resellers — each reseller gets their own login, separate panel, and isolated WhatsApp bot.</span></div><button class="btn pri" id="nr">${ic('plus',18)} Add Reseller</button></div>${subBanner()}
   ${list.length?`<div class="pgrid">${list.map(x=>accountCard(x,pl,vResellers,'/resellers',false)).join('')}</div>`:`<div class="card">${empty('users','No resellers yet','Click Add Reseller to create a new separate reseller account & WhatsApp bot.')}</div>`}`);
-  $('#nr').onclick=()=>{modal({title:'Add New Reseller',html:`<div class="grid2"><label class="field"><span>Full Name</span><input id="rn2" placeholder="e.g. Bilal Mobile"></label><label class="field"><span>WhatsApp No. (optional)</span><input id="rph2" inputmode="numeric" placeholder="923001234567"></label></div><div class="grid2"><label class="field"><span>Username</span><input id="ru2" autocapitalize="off"></label><label class="field"><span>Password</span><input id="rp2" type="text" placeholder="min 6 characters"></label></div>${planBody(pl,'r')}`,
-    actions:[{label:'Cancel'},{label:'Create Reseller',cls:'pri',fn:async()=>{await api('/resellers','POST',{name:val('rn2'),phone:val('rph2'),username:val('ru2'),password:val('rp2'),...planVal('r')});toast('Reseller created with separate panel & bot');vResellers()}}]});planBind('r')};
+  $('#nr').onclick=()=>{modal({title:'Add New Reseller',html:`<div class="grid2"><label class="field"><span>Full Name</span><input id="rn2" placeholder="e.g. Global Digital"></label><label class="field"><span>WhatsApp No. (optional)</span><input id="rph2" inputmode="numeric" placeholder="15551234567"></label></div><label class="field"><span>Custom Brand Name (optional — white-label)</span><input id="rbn" maxlength="40" placeholder="Shown in reseller panel & .menu"></label><div class="grid2"><label class="field"><span>Username</span><input id="ru2" autocapitalize="off"></label><label class="field"><span>Password</span><input id="rp2" type="text" placeholder="min 6 characters"></label></div>${planBody(pl,'r')}`,
+    actions:[{label:'Cancel'},{label:'Create Reseller',cls:'pri',fn:async()=>{await api('/resellers','POST',{name:val('rn2'),phone:val('rph2'),brandName:val('rbn'),username:val('ru2'),password:val('rp2'),...planVal('r')});toast('Reseller created with separate panel & bot');vResellers()}}]});planBind('r')};
   bindAccountActions(pl,vResellers,'/resellers',false);
 }
 
@@ -455,10 +458,11 @@ async function vAdmins(){
     <div class="chips" style="margin-bottom:0">${[['all',`All (${all.length})`],['user',`Users (${all.filter(x=>x.role==='user').length})`],['reseller',`Resellers (${all.filter(x=>['admin','reseller'].includes(x.role)).length})`],['wa',`Connected (${all.filter(x=>x.wa?.state==='connected').length})`],['bad',`Suspended/Expired (${all.filter(x=>!x.running).length})`]].map(c=>`<button type="button" class="chip ${ufilter===c[0]?'on':''}" data-uf="${c[0]}">${c[1]}</button>`).join('')}</div>
   </div>
   <div id="ulist"></div>`);
-  $('#na').onclick=()=>{modal({title:'Add Reseller / User',html:`<div class="grid2"><label class="field"><span>Full Name</span><input id="an"></label><label class="field"><span>WhatsApp No. (optional)</span><input id="aph" inputmode="numeric" placeholder="923001234567"></label></div>
+  $('#na').onclick=()=>{modal({title:'Add Reseller / User',html:`<div class="grid2"><label class="field"><span>Full Name</span><input id="an"></label><label class="field"><span>WhatsApp No. (optional)</span><input id="aph" inputmode="numeric" placeholder="15551234567"></label></div>
     <label class="field"><span>Account Role</span><select id="ar"><option value="admin">Reseller Admin (Separate Panel + Own Bot + Can Add Sub-Resellers)</option><option value="user">Customer User (Separate User Panel + Own Bot)</option></select></label>
+    <label class="field"><span>Custom Brand Name (optional — white-label)</span><input id="abn" maxlength="40" placeholder="Shown in their panel & .menu (can edit anytime)"></label>
     <div class="grid2"><label class="field"><span>Username</span><input id="au" autocapitalize="off"></label><label class="field"><span>Password</span><input id="ap" type="text" placeholder="min 6 characters"></label></div>${planBody(pl,'a')}`,
-    actions:[{label:'Cancel'},{label:'Create Account',cls:'pri',fn:async()=>{await api('/super/admins','POST',{name:val('an'),phone:val('aph'),role:val('ar'),username:val('au'),password:val('ap'),...planVal('a')});toast('Account created with its own panel & bot');vAdmins()}}]});planBind('a')};
+    actions:[{label:'Cancel'},{label:'Create Account',cls:'pri',fn:async()=>{await api('/super/admins','POST',{name:val('an'),phone:val('aph'),role:val('ar'),brandName:val('abn'),username:val('au'),password:val('ap'),...planVal('a')});toast('Account created with its own panel & bot');vAdmins()}}]});planBind('a')};
   $$('[data-uf]').forEach(b=>b.onclick=()=>{ufilter=b.dataset.uf;$$('[data-uf]').forEach(x=>x.classList.toggle('on',x===b));draw()});
   $('#us').oninput=e=>{usearch=e.target.value;draw()};
   draw();
@@ -467,7 +471,7 @@ async function vAdmins(){
 /* ---------- store & payments & plans ---------- */
 async function vProducts(){
   const list=await api('/products');
-  const addTool=()=>modal({title:'New tool',html:`<label class="field"><span>Name</span><input id="pn" maxlength="80" placeholder="e.g. Unlock Tool – 1 Month"></label><div class="grid2"><label class="field"><span>Price (Rs)</span><input id="pp" type="number" inputmode="numeric" min="1"></label><label class="field"><span>Validity (days)</span><input id="pd" type="number" inputmode="numeric" min="0" placeholder="0 = no limit"></label></div><label class="field"><span>Description (optional)</span><input id="pdsc" maxlength="300"></label>`,
+  const addTool=()=>modal({title:'New tool',html:`<label class="field"><span>Name</span><input id="pn" maxlength="80" placeholder="e.g. Pro Tool License – 1 Month"></label><div class="grid2"><label class="field"><span>Price (${esc(me?.currency||'USD')})</span><input id="pp" type="number" step="any" inputmode="decimal" min="0.01"></label><label class="field"><span>Validity (days)</span><input id="pd" type="number" inputmode="numeric" min="0" placeholder="0 = no limit"></label></div><label class="field"><span>Description (optional)</span><input id="pdsc" maxlength="300"></label>`,
     actions:[{label:'Cancel'},{label:'Add tool',cls:'pri',fn:async()=>{await api('/products','POST',{name:val('pn'),price:val('pp'),days:val('pd'),description:val('pdsc')});toast('Tool added');vProducts();}}]});
   main(`<div class="pagehead"><h1>Tools</h1><button class="btn pri" id="np">${ic('plus',18)} Add tool</button></div>${subBanner()}
   ${list.length?`<div class="pgrid">${list.map(p=>{const tot=p.stock+p.sold,pct=tot?Math.round(p.stock/tot*100):0;return `<div class="card"><div class="ch" style="margin-bottom:6px"><div><h2>${esc(p.name)}</h2><p class="sub">#${p.id} · ${money(p.price)}${p.days?' / '+p.days+' days':''}</p></div><span class="badge ${p.stock?'ok':'bad'}">${p.stock?p.stock+' in stock':'Out of stock'}</span></div>${p.description?`<p class="mut" style="font-size:13px">${esc(p.description)}</p>`:''}<div class="bar"><i style="width:${pct}%"></i></div><p class="mut" style="font-size:12.5px">${p.sold} sold · ${p.stock} available</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri sm" data-s="${p.id}" data-n="${esc(p.name)}">${ic('plus',15)} Add stock</button><button class="btn danger sm" data-d="${p.id}">${ic('trash',15)}</button></div></div>`}).join('')}</div>`:`<div class="card">${empty('box','No tools yet','Add the tools you rent out, then upload their account logins as stock.')}</div>`}`);
@@ -486,29 +490,38 @@ async function vOrders(){
   $$('[data-f]').forEach(b=>b.onclick=()=>{ofilter=b.dataset.f;vOrders()});bindOrders(vOrders);
 }
 async function vPayments(){
-  const g=await api('/gateway'),j=g.jazzcash;
+  const g=await api('/gateway'),bn=g.binance||{enabled:false,currency:'USDT',apiKey:'',hasSecret:false},j=g.jazzcash;
   const fallback=location.origin&&!/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(location.origin)?location.origin:'';
+  const whUrl=g.binanceWebhookUrl||(fallback?fallback+'/pay/webhook/binance':'');
   const retUrl=g.returnUrl||(fallback?fallback+'/pay/return/jazzcash':'');
   const ipnUrl=g.ipnUrl||(fallback?fallback+'/pay/ipn/jazzcash':'');
   const url=(l,v)=>v?`<div class="mut" style="font-size:12.5px;margin-top:10px;font-weight:600">${l}</div><div class="copy"><span>${esc(v)}</span><button class="btn sm" data-c="${esc(v)}">${ic('copy',14)}</button></div>`:'';
-  main(`<div class="pagehead"><h1>Payments</h1></div>${subBanner()}
-  <div class="card"><div class="ch"><div><h2>JazzCash · automatic</h2><p class="sub">Customers pay on JazzCash and the login is delivered the moment the signed payment confirmation is verified.</p></div><label class="sw"><input type="checkbox" id="je" ${j.enabled?'checked':''}><span></span></label></div>
+  const curOpts=['USDT','USDC','BNB','ETH','BTC','FDUSD'];
+  main(`<div class="pagehead"><h1>Payments</h1><span class="badge ok">${esc(me?.currency||'USD')}</span></div>${subBanner()}
+  <div class="card"><div class="ch"><div><h2>🟡 Binance Pay · Automatic API Verification</h2><p class="sub">International crypto checkout (USDT/USDC/Crypto). Orders are verified directly via the Binance Pay API and credentials auto-deliver on WhatsApp.</p></div><label class="sw"><input type="checkbox" id="be" ${bn.enabled?'checked':''}><span></span></label></div>
+  <div class="grid2"><label class="field"><span>Checkout Currency</span><select id="bc">${curOpts.map(c=>`<option value="${c}" ${(bn.currency||'USDT')===c?'selected':''}>${c}</option>`).join('')}</select></label>
+  <label class="field"><span>Binance Pay API Key (Certificate SN)</span><input id="bk" value="${esc(bn.apiKey||'')}" autocomplete="off" placeholder="Merchant API Key"></label></div>
+  <label class="field"><span>Binance Pay Secret Key</span><input id="bs" type="password" autocomplete="new-password" placeholder="${bn.hasSecret?'•••••••• saved (leave blank to keep)':'Enter Binance Pay Secret Key'}"></label>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px"><button type="button" class="btn sm" id="btest">${ic('bolt',14)} Test Binance API</button><span class="mut" style="font-size:12px">Auto-poller checks pending orders every 20s even without a webhook.</span></div>
+  ${whUrl?url('Webhook URL (optional instant push in Binance Merchant Portal)',whUrl):''}</div>
+  <div class="card"><h2>Manual payment</h2><p class="sub" style="margin-bottom:12px">USDT Wallet (TRC20/BEP20), PayPal, Wise, Skrill or bank transfer. Customers submit their Transaction ID with <code>.paid</code> and you approve it.</p>
+  <label class="field"><textarea id="mn" rows="4" style="font-family:inherit" placeholder="USDT (TRC20): T...&#10;PayPal / Wise: payments@example.com">${esc(g.manual)}</textarea></label></div>
+  <div class="card"><div class="ch"><div><h2>JazzCash · Optional Local Gateway</h2><p class="sub">Optional PKR mobile wallet checkout alongside Binance Pay.</p></div><label class="sw"><input type="checkbox" id="je" ${j.enabled?'checked':''}><span></span></label></div>
   <div class="seg"><button data-md="sandbox" class="${j.mode!=='live'?'on':''}">Sandbox (testing)</button><button data-md="live" class="${j.mode==='live'?'on':''}">Live</button></div>
   <label class="field"><span>Merchant ID</span><input id="jid" value="${esc(j.merchantId)}" autocomplete="off"></label>
   <div class="grid2"><label class="field"><span>Password</span><input id="jp" type="password" autocomplete="new-password" placeholder="${j.hasPassword?'•••••••• saved':'Enter password'}"></label><label class="field"><span>Integrity Salt</span><input id="js" type="password" autocomplete="new-password" placeholder="${j.hasSalt?'•••••••• saved':'Enter salt'}"></label></div>
   <small class="mut">Leave password and salt empty to keep the saved ones.</small>
   ${retUrl?url('Return URL — paste into the JazzCash portal',retUrl)+url('IPN URL — paste into the JazzCash portal',ipnUrl):`<div class="banner warn" style="margin-top:12px">${ic('alert')}<div>Open panel via your domain HTTPS URL or set <code>PUBLIC_URL</code> on the server to get your callback links.</div></div>`}</div>
-  <div class="card"><h2>Manual payment</h2><p class="sub" style="margin-bottom:12px">Easypaisa, JazzCash, SadaPay, NayaPay or bank. Shown to the customer; they send the Transaction ID with <code>.paid</code> and you approve it.</p>
-  <label class="field"><textarea id="mn" rows="4" style="font-family:inherit" placeholder="Easypaisa: 03XX-XXXXXXX (Account name)&#10;SadaPay: 03XX-XXXXXXX">${esc(g.manual)}</textarea></label></div>
   <button class="btn pri block" id="sv">Save payment settings</button>`);
   let mode=j.mode==='live'?'live':'sandbox';$$('[data-md]').forEach(b=>b.onclick=()=>{mode=b.dataset.md;$$('[data-md]').forEach(x=>x.classList.toggle('on',x===b))});
   $$('[data-c]').forEach(b=>b.onclick=()=>copyText(b.dataset.c));
-  $('#sv').onclick=()=>run(async()=>{await api('/gateway','POST',{jazzcash:{enabled:$('#je').checked,mode,merchantId:val('jid'),password:val('jp'),salt:val('js')},manual:val('mn')});toast('Payment settings saved');vPayments()});
+  $('#btest').onclick=()=>run(async()=>{const r=await api('/gateway/binance/test','POST',{apiKey:val('bk'),apiSecret:val('bs'),currency:val('bc')});toast(r.message||'Binance Pay API connected!')});
+  $('#sv').onclick=()=>run(async()=>{await api('/gateway','POST',{binance:{enabled:$('#be').checked,currency:val('bc'),apiKey:val('bk'),apiSecret:val('bs')},jazzcash:{enabled:$('#je').checked,mode,merchantId:val('jid'),password:val('jp'),salt:val('js')},manual:val('mn')});toast('Payment settings saved');vPayments()});
 }
 async function vPlans(){
   const pl=await api('/super/plans');
   main(`<div class="pagehead"><h1>Plans</h1></div><div class="card"><div class="list">${pl.map(p=>`<div class="row"><div class="l"><b>${esc(p.name)}</b><span class="mut" style="font-size:13px">${p.days} days${p.price?' · '+money(p.price):''}</span></div><button class="btn danger sm" data-x="${p.id}">${ic('trash',15)}</button></div>`).join('')||empty('layers','No plans','Add a plan below.')}</div></div>
-  <div class="card"><h2 style="margin-bottom:12px">Add custom plan</h2><div class="grid3"><label class="field"><span>Name</span><input id="n" placeholder="e.g. 45 Days"></label><label class="field"><span>Days</span><input id="d" type="number" inputmode="numeric"></label><label class="field"><span>Price (Rs, optional)</span><input id="pr" type="number" inputmode="numeric"></label></div><button class="btn pri" id="a">${ic('plus',18)} Add plan</button></div>`);
+  <div class="card"><h2 style="margin-bottom:12px">Add custom plan</h2><div class="grid3"><label class="field"><span>Name</span><input id="n" placeholder="e.g. 45 Days"></label><label class="field"><span>Days</span><input id="d" type="number" inputmode="numeric"></label><label class="field"><span>Price (${esc(me?.currency||'USD')}, optional)</span><input id="pr" type="number" step="any" inputmode="decimal"></label></div><button class="btn pri" id="a">${ic('plus',18)} Add plan</button></div>`);
   $('#a').onclick=()=>run(async()=>{await api('/super/plans','POST',{name:val('n'),days:val('d'),price:val('pr')});toast('Plan added');vPlans()});
   $$('[data-x]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('Users already on this plan are not affected.','Delete plan',true)){await api('/super/plans/'+b.dataset.x,'DELETE');vPlans()}}));
 }
@@ -536,7 +549,8 @@ async function vCommands(){
     }));
   };
   main(`<div class="pagehead"><h1>Bot App & Commands</h1><span class="badge ok">v${esc(me.version||'2.1.0')}</span></div>${subBanner()}
-  <div class="card"><div class="ch"><div><h2>Bot Behavior & Reaction</h2><p class="sub">Choose how your bot reacts before answering and how <code>${esc(d.prefix)}menu</code> looks.</p></div></div>
+  <div class="card"><div class="ch"><div><h2>Bot Branding, Behavior & Reaction</h2><p class="sub">Set your own custom brand shown in your panel & <code>${esc(d.prefix)}menu</code>, plus how your bot reacts before answering.</p></div></div>
+  <label class="field"><span>Custom Brand Name (White-Label — shown in Panel, .menu, .alive & .about)</span><input id="bbn" maxlength="40" value="${esc(d.brandName||'')}" placeholder="Blank = default (${esc(d.defaultBrand||'iKickPro')})"></label>
   <div class="grid3"><label class="field"><span>Command Prefix</span><input id="bp" maxlength="3" value="${esc(d.prefix)}"></label>
   <label class="field"><span>Bot Mode</span><select id="bm"><option value="public" ${d.mode!=='private'?'selected':''}>Public (everyone)</option><option value="private" ${d.mode==='private'?'selected':''}>Private (owner only)</option></select></label>
   <label class="field"><span>Menu Style</span><select id="bms"><option value="app" ${d.menuStyle==='app'?'selected':''}>App Launcher (1-6)</option><option value="full" ${d.menuStyle==='full'?'selected':''}>Full List</option><option value="native" ${d.menuStyle==='native'?'selected':''}>Interactive List (Mobile)</option></select></label></div>
@@ -572,7 +586,7 @@ async function vCommands(){
   <div class="chips">${cats.map(c=>`<button type="button" class="chip ${ccat===c?'on':''}" data-cat="${c}">${c==='all'?'All':c[0].toUpperCase()+c.slice(1)}</button>`).join('')}</div>
   <div class="list" id="clist"></div></div>`);
   $$('[data-re]').forEach(b=>b.onclick=()=>{const v=b.dataset.re;$('#bre').value=v;$$('[data-re]').forEach(x=>x.classList.toggle('on',x===b))});
-  $('#bsv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{prefix:val('bp'),mode:val('bm'),menuStyle:val('bms'),react:val('bre')});toast('Bot settings saved');vCommands()});
+  $('#bsv').onclick=()=>run(async()=>{const bbn=val('bbn').trim();await api('/bot/settings','POST',{brandName:bbn,prefix:val('bp'),mode:val('bm'),menuStyle:val('bms'),react:val('bre')});me.brandName=bbn;me.botName=bbn||d.defaultBrand||'iKickPro';document.title=me.botName+' · Control Panel';$$('.brand b').forEach(el=>{el.textContent=me.botName});toast('Bot & brand settings saved');vCommands()});
   $('#gsv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{guard:{enabled:$('#ge').checked,links:$('#gl').checked,keywords:val('gk').split(',').map(s=>s.trim()).filter(Boolean)}});toast('Auto-Guard updated');vCommands()});
   $('#bwsv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{badWords:{enabled:$('#bwe').checked,muteMinutes:val('bwm'),words:val('bww').split(',').map(s=>s.trim()).filter(Boolean)}});toast('Bad-word mute settings saved');vCommands()});
   $('#msv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{mention:{enabled:$('#me2').checked,number:val('mn2'),mode:val('mm2'),cooldownSec:val('mc2'),text:val('mt2'),keywords:val('mk2').split(',').map(s=>s.trim()).filter(Boolean)}});toast('Auto-Mention saved');vCommands()});
