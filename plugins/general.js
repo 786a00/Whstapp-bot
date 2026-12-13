@@ -19,6 +19,7 @@ function visibleCategories(c) {
   for (const x of registry) {
     if (disabled.has(x.name)) continue;
     if ((x.owner || x.admin) && !c.isOwner) continue;
+    if (!c.isOwner && x.category !== 'store') continue;
     (byCat[x.category] ||= []).push(x);
   }
   const ordered = [];
@@ -93,6 +94,12 @@ cmd({ name: 'menu', alias: ['help', 'commands'], desc: 'App-style command menu',
   const cats = visibleCategories(c);
   const arg = (c.args[0] || '').toLowerCase();
 
+  if (!c.isOwner) {
+    if (!cats.length) return c.reply('ℹ️ No customer store commands are currently enabled.');
+    const rows = cats[0].cmds.map(x => `  ▸ *${c.prefix}${x.name}*${x.desc ? `\n     _${x.desc}_` : ''}`).join('\n');
+    return c.reply(`🛒 *${brandName(c)} · Store & Orders*\n━━━━━━━━━━━━━━━━━━\n${rows}`);
+  }
+
   if (arg === 'all' || arg === '0' || (!arg && c.settings.menuStyle === 'full')) {
     return c.reply(formatFullMenu(c, cats));
   }
@@ -145,21 +152,21 @@ cmd({ name: 'menu', alias: ['help', 'commands'], desc: 'App-style command menu',
   await c.reply(formatAppHome(c, cats));
 }});
 
-cmd({ name: 'ping', desc: 'Speed check', run: async c => {
+cmd({ name: 'ping', owner: true, desc: 'Speed check', run: async c => {
   const t = Date.now(); const r = await c.reply('🏓 ...');
   if (r?.key) await c.sock.sendMessage(c.from, { text: `🏓 Pong! ${Date.now() - t}ms`, edit: r.key });
 }});
 
-cmd({ name: 'alive', desc: 'Check if the bot is online', run: c => c.reply(`✅ *${brandName(c)} v${pkg.version}* is online!\nType *${c.prefix}menu* to open the App Menu.`) });
-cmd({ name: 'runtime', alias: ['uptime'], desc: 'How long the bot has been running', run: c => c.reply('⏱ ' + fmt(Date.now() - start)) });
-cmd({ name: 'owner', desc: 'Owner contact', run: async c => {
+cmd({ name: 'alive', owner: true, desc: 'Check if the bot is online', run: c => c.reply(`✅ *${brandName(c)} v${pkg.version}* is online!\nType *${c.prefix}menu* to open the App Menu.`) });
+cmd({ name: 'runtime', alias: ['uptime'], owner: true, desc: 'How long the bot has been running', run: c => c.reply('⏱ ' + fmt(Date.now() - start)) });
+cmd({ name: 'owner', owner: true, desc: 'Owner contact', run: async c => {
   const n = c.num(c.sock.user.id);
   const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:Owner\nTEL;type=CELL;waid=${n}:+${n}\nEND:VCARD`;
   await c.sock.sendMessage(c.from, { contacts: { displayName: 'Owner', contacts: [{ vcard }] } }, { quoted: c.m });
 }});
-cmd({ name: 'time', desc: 'Current time (e.g. .time UTC)', run: c => {
+cmd({ name: 'time', owner: true, desc: 'Current time (e.g. .time UTC)', run: c => {
   const tz = c.args[0] || 'UTC';
   try { c.reply('🕒 ' + new Date().toLocaleString('en-US', { timeZone: tz, dateStyle: 'full', timeStyle: 'medium' }) + `\n(${tz})`); }
   catch { c.reply('❌ Invalid timezone. Example: UTC, America/New_York, Europe/London, Asia/Dubai'); }
 }});
-cmd({ name: 'about', desc: 'Bot and version information', run: c => c.reply(`*${brandName(c)} v${pkg.version}* — multi-user WhatsApp bot.\nStable SQLite session + QR/Pairing Code login.`) });
+cmd({ name: 'about', owner: true, desc: 'Bot and version information', run: c => c.reply(`*${brandName(c)} v${pkg.version}* — multi-user WhatsApp bot.\nStable SQLite session + QR/Pairing Code login.`) });

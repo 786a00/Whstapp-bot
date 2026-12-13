@@ -552,7 +552,7 @@ async function vCommands(){
     const list=d.commands.filter(c=>(ccat==='all'||c.category===ccat)&&(!q||c.name.includes(q)||(c.desc||'').toLowerCase().includes(q)));
     $('#clist').innerHTML=list.map(c=>{
       const on=!dis.has(c.name);
-      const badge=(c.owner||c.admin)?'<span class="badge warn">Bot Admin</span>':c.group?'<span class="badge blue">Group Info</span>':'<span class="badge">Public</span>';
+      const badge=(c.owner||c.admin)?'<span class="badge warn">Admin Only</span>':'<span class="badge ok">Customer / Store</span>';
       return `<div class="row"><div class="l"><b><code>${esc(d.prefix+c.name)}</code> ${badge} <span class="badge">${esc(c.category)}</span></b><span class="mut" style="font-size:13px">${esc(c.desc||'No description')}${c.alias?.length?' · aliases: '+c.alias.map(a=>esc(d.prefix+a)).join(', '):''}</span></div><label class="sw"><input type="checkbox" data-cmd="${esc(c.name)}" ${on?'checked':''} ${c.core?'disabled':''}><span></span></label></div>`;
     }).join('')||empty('cmd','No matching commands','Try another filter or search.');
     $$('[data-cmd]').forEach(el=>el.onchange=()=>run(async()=>{

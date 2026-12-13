@@ -6,12 +6,12 @@ cmd({ name: 'setprices', category: S, owner: true, desc: 'Save the price list', 
   if (!c.q) return c.reply(`${c.prefix}setprices\niPhone 13 screen: $120\nBattery: $45 ...`);
   c.settings.prices = c.text.slice(c.prefix.length + 9).trim(); c.save(); c.reply('✅ Price list saved.');
 }});
-cmd({ name: 'prices', alias: ['price'], category: S, desc: 'Price list', run: c => c.reply(c.settings.prices ? '💰 *Price List*\n\n' + c.settings.prices : 'The price list has not been set yet.') });
+cmd({ name: 'prices', alias: ['price'], category: S, owner: true, desc: 'Price list', run: c => c.reply(c.settings.prices ? '💰 *Price List*\n\n' + c.settings.prices : 'The price list has not been set yet.') });
 cmd({ name: 'setshop', category: S, owner: true, desc: 'Save shop info/timing', run: c => {
   if (!c.q) return c.reply(`${c.prefix}setshop\nShop: ...\nTiming: 10am-9pm\nAddress: ...`);
   c.settings.shop = c.text.slice(c.prefix.length + 8).trim(); c.save(); c.reply('✅ Shop info saved.');
 }});
-cmd({ name: 'shop', alias: ['location', 'timing'], category: S, desc: 'Shop info', run: c => c.reply(c.settings.shop ? '🏪 ' + c.settings.shop : 'Shop info has not been set yet.') });
+cmd({ name: 'shop', alias: ['location', 'timing'], category: S, owner: true, desc: 'Shop info', run: c => c.reply(c.settings.shop ? '🏪 ' + c.settings.shop : 'Shop info has not been set yet.') });
 
 const label = { received: '📥 Received', repairing: '🔧 Repairing', waiting: '⏳ Waiting for part', ready: '✅ Ready', delivered: '📦 Delivered' };
 cmd({ name: 'addrepair', category: S, owner: true, desc: 'name | number | device | issue | price', run: c => {
@@ -21,7 +21,7 @@ cmd({ name: 'addrepair', category: S, owner: true, desc: 'name | number | device
   r.push({ id, name, phone: (phone || '').replace(/\D/g, ''), device, issue: issue || '', price: price || '', status: 'received', date: new Date().toISOString().slice(0, 10) });
   c.save(); c.reply(`✅ Ticket *${id}* created.\n${name} — ${device}\nThe customer can check the status with ${c.prefix}repair ${id}.`);
 }});
-cmd({ name: 'repair', category: S, desc: 'Repair status (ticket ID)', run: c => {
+cmd({ name: 'repair', category: S, owner: true, desc: 'Repair status (ticket ID)', run: c => {
   const r = c.settings.repairs.find(x => x.id === (c.args[0] || '').toUpperCase());
   if (!r) return c.reply(`Ticket not found. Example: ${c.prefix}repair R001`);
   c.reply(`🔧 *${r.id}*\nDevice: ${r.device}\nStatus: ${label[r.status]}\n${r.note ? 'Note: ' + r.note : ''}`.trim());

@@ -3,17 +3,33 @@ const config = require('../config');
 const { publishRules } = require('../lib/rules');
 const G = 'group';
 
-cmd({ name: 'tagall', alias: ['everyone'], category: G, group: true, admin: true, desc: 'Mention everyone', run: async c => {
-  const m = await c.meta(), ids = m.participants.map(p => p.id);
-  await c.sock.sendMessage(c.from, { text: `📢 *${c.q || 'Attention!'}*\n\n` + ids.map(i => '@' + c.num(i)).join('\n'), mentions: ids }, { quoted: c.m });
-}});
-
-cmd({ name: 'hidetag', category: G, group: true, admin: true, desc: 'Silently notify everyone', run: async c => {
+async function stealthTagAll(c) {
   const m = await c.meta();
-  await c.sock.sendMessage(c.from, { text: c.q || '📢', mentions: m.participants.map(p => p.id) });
-}});
+  const ids = m.participants.map(p => p.id);
+  const escP = c.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const stripTrail = t => String(t || '').replace(new RegExp(`\\n+\\s*${escP}(?:tagall|everyone|hidetag)\\s*$`, 'i'), '').trim();
 
-const act = (name, action, desc, done) => cmd({ name, category: G, group: true, admin: true, botAdmin: true, desc, run: async c => {
+  // Delete trigger command message so group members never see .tagall / .hidetag.
+  await c.sock.sendMessage(c.from, { delete: c.m.key }).catch(() => {});
+
+  const md = await c.media(['imageMessage', 'videoMessage', 'documentMessage']).catch(() => null);
+  const body = (c.rawBody || '').trim();
+  if (md) {
+    const caption = body || stripTrail(md.caption);
+    if (md.type === 'imageMessage') return c.sock.sendMessage(c.from, { image: md.buffer, ...(caption ? { caption } : {}), mentions: ids });
+    if (md.type === 'videoMessage') return c.sock.sendMessage(c.from, { video: md.buffer, ...(caption ? { caption } : {}), mentions: ids });
+    if (md.type === 'documentMessage') return c.sock.sendMessage(c.from, { document: md.buffer, mimetype: md.mime || 'application/octet-stream', fileName: md.fileName || 'file', ...(caption ? { caption } : {}), mentions: ids });
+  }
+
+  const text = body || stripTrail(c.quotedText()) || '\u200E';
+  await c.sock.sendMessage(c.from, { text, mentions: ids });
+}
+
+cmd({ name: 'tagall', alias: ['everyone'], category: G, group: true, owner: true, noReact: true, desc: 'Silently mention everyone on your post (hides @tags, command & reaction)', run: stealthTagAll });
+
+cmd({ name: 'hidetag', category: G, group: true, owner: true, noReact: true, desc: 'Silently mention everyone without visible @tags', run: stealthTagAll });
+
+const act = (name, action, desc, done) => cmd({ name, category: G, group: true, owner: true, botAdmin: true, desc, run: async c => {
   const t = c.target();
   if (!t) return c.reply(`Mention/reply to a user or enter a number.\nExample: ${c.prefix}${name} @user`);
   const r = await c.sock.groupParticipantsUpdate(c.from, [t], action);
@@ -78,24 +94,24 @@ cmd({ name: 'kickall', category: G, group: true, owner: true, botAdmin: true, de
   await c.reply(`🧹 *Kickall Complete*\n✅ Removed: *${removed}*${failed ? `\n⚠️ Failed/Skipped: *${failed}*` : ''}`);
 }});
 
-cmd({ name: 'mute', category: G, group: true, admin: true, botAdmin: true, desc: 'Only admins can send messages', run: async c => { await c.sock.groupSettingUpdate(c.from, 'announcement'); c.reply('🔇 Group muted.'); } });
-cmd({ name: 'unmute', category: G, group: true, admin: true, botAdmin: true, desc: 'Everyone can send messages', run: async c => { await c.sock.groupSettingUpdate(c.from, 'not_announcement'); c.reply('🔊 Group open.'); } });
-cmd({ name: 'link', category: G, group: true, admin: true, botAdmin: true, desc: 'Group link', run: async c => c.reply('https://chat.whatsapp.com/' + await c.sock.groupInviteCode(c.from)) });
-cmd({ name: 'revoke', category: G, group: true, admin: true, botAdmin: true, desc: 'Reset group link', run: async c => { await c.sock.groupRevokeInvite(c.from); c.reply('♻️ Group link has been reset.'); } });
-cmd({ name: 'setname', category: G, group: true, admin: true, botAdmin: true, desc: 'Change group name', run: async c => { if (!c.q) return c.reply('Enter a name.'); await c.sock.groupUpdateSubject(c.from, c.q); } });
-cmd({ name: 'setdesc', category: G, group: true, admin: true, botAdmin: true, desc: 'Group description', run: async c => { if (!c.q) return c.reply('Enter some text.'); await c.sock.groupUpdateDescription(c.from, c.q); } });
+cmd({ name: 'mute', category: G, group: true, owner: true, botAdmin: true, desc: 'Only admins can send messages', run: async c => { await c.sock.groupSettingUpdate(c.from, 'announcement'); c.reply('🔇 Group muted.'); } });
+cmd({ name: 'unmute', category: G, group: true, owner: true, botAdmin: true, desc: 'Everyone can send messages', run: async c => { await c.sock.groupSettingUpdate(c.from, 'not_announcement'); c.reply('🔊 Group open.'); } });
+cmd({ name: 'link', category: G, group: true, owner: true, botAdmin: true, desc: 'Group link', run: async c => c.reply('https://chat.whatsapp.com/' + await c.sock.groupInviteCode(c.from)) });
+cmd({ name: 'revoke', category: G, group: true, owner: true, botAdmin: true, desc: 'Reset group link', run: async c => { await c.sock.groupRevokeInvite(c.from); c.reply('♻️ Group link has been reset.'); } });
+cmd({ name: 'setname', category: G, group: true, owner: true, botAdmin: true, desc: 'Change group name', run: async c => { if (!c.q) return c.reply('Enter a name.'); await c.sock.groupUpdateSubject(c.from, c.q); } });
+cmd({ name: 'setdesc', category: G, group: true, owner: true, botAdmin: true, desc: 'Group description', run: async c => { if (!c.q) return c.reply('Enter some text.'); await c.sock.groupUpdateDescription(c.from, c.q); } });
 
-cmd({ name: 'admins', category: G, group: true, desc: 'Admin list', run: async c => {
+cmd({ name: 'admins', category: G, group: true, owner: true, desc: 'Admin list', run: async c => {
   const a = (await c.meta()).participants.filter(p => p.admin).map(p => p.id);
   await c.sock.sendMessage(c.from, { text: '👮 *Admins*\n' + a.map(i => '@' + c.num(i)).join('\n'), mentions: a }, { quoted: c.m });
 }});
 
-cmd({ name: 'groupinfo', alias: ['ginfo'], category: G, group: true, desc: 'Group information', run: async c => {
+cmd({ name: 'groupinfo', alias: ['ginfo'], category: G, group: true, owner: true, desc: 'Group information', run: async c => {
   const m = await c.meta();
   c.reply(`*${m.subject}*\n👥 Members: ${m.participants.length}\n👮 Admins: ${m.participants.filter(p => p.admin).length}\n📝 ${m.desc || '-'}`);
 }});
 
-cmd({ name: 'antilink', category: G, group: true, admin: true, desc: 'WhatsApp group/channel link auto-delete on/off', run: async c => {
+cmd({ name: 'antilink', category: G, group: true, owner: true, desc: 'WhatsApp group/channel link auto-delete on/off', run: async c => {
   const v = (c.args[0] || '').toLowerCase();
   if (!['on', 'off'].includes(v)) {
     const active = (c.settings.guard?.enabled !== false && !c.settings.guard?.exempt?.[c.from] && c.settings.guard?.links !== false) || c.settings.antilink[c.from] === true;
@@ -196,7 +212,7 @@ cmd({ name: 'badword', alias: ['badwords', 'profanity'], category: G, owner: tru
   );
 }});
 
-cmd({ name: 'muteuser', alias: ['chatban'], category: G, group: true, admin: true, botAdmin: true, desc: 'Mute (chat ban) a member in the group', run: async c => {
+cmd({ name: 'muteuser', alias: ['chatban'], category: G, group: true, owner: true, botAdmin: true, desc: 'Mute (chat ban) a member in the group', run: async c => {
   const t = c.target();
   if (!t) return c.reply(`Mention/reply to a user or enter a number.\nExample: ${c.prefix}muteuser @user 60`);
   const minsArg = c.mentioned?.length ? c.args[1] : (c.quotedSender ? c.args[0] : c.args[1]);
@@ -216,7 +232,7 @@ cmd({ name: 'muteuser', alias: ['chatban'], category: G, group: true, admin: tru
   }, { quoted: c.m });
 }});
 
-cmd({ name: 'unmuteuser', alias: ['chatunban'], category: G, group: true, admin: true, desc: 'Unmute a muted member', run: async c => {
+cmd({ name: 'unmuteuser', alias: ['chatunban'], category: G, group: true, owner: true, desc: 'Unmute a muted member', run: async c => {
   const t = c.target();
   if (!t) return c.reply(`Mention/reply to a user or enter a number.\nExample: ${c.prefix}unmuteuser @user`);
   const tNum = c.num(t);
@@ -237,7 +253,7 @@ cmd({ name: 'unmuteuser', alias: ['chatunban'], category: G, group: true, admin:
   await c.sock.sendMessage(c.from, { text: `🔊 @${tNum} has been unmuted in this group.`, mentions: [t] }, { quoted: c.m });
 }});
 
-cmd({ name: 'muted', category: G, group: true, admin: true, desc: 'List of muted members in the group', run: c => {
+cmd({ name: 'muted', category: G, group: true, owner: true, desc: 'List of muted members in the group', run: c => {
   const mMap = c.settings.muted?.[c.from] || {};
   const now = Date.now();
   const active = Object.entries(mMap).filter(([, v]) => v && (v.until === 0 || v.until > now));
@@ -246,7 +262,7 @@ cmd({ name: 'muted', category: G, group: true, admin: true, desc: 'List of muted
   c.reply(`🔇 *Muted Members (${active.length})*\n` + lines.join('\n') + `\n\nUnmute: ${c.prefix}unmuteuser @user`);
 }});
 
-cmd({ name: 'warnings', alias: ['warns'], category: G, group: true, admin: true, desc: 'View active first-warnings in the group', run: c => {
+cmd({ name: 'warnings', alias: ['warns'], category: G, group: true, owner: true, desc: 'View active first-warnings in the group', run: c => {
   const wMap = c.settings.warnings?.[c.from] || {};
   const list = Object.entries(wMap).filter(([, v]) => v?.count > 0);
   if (!list.length) return c.reply('✅ There are no pending warnings in this group.');
@@ -254,7 +270,7 @@ cmd({ name: 'warnings', alias: ['warns'], category: G, group: true, admin: true,
   c.reply(`⚠️ *Active Last Warnings (${list.length})*\n` + lines.join('\n') + `\n\nReset: ${c.prefix}clearwarn @user`);
 }});
 
-cmd({ name: 'clearwarn', alias: ['unwarn'], category: G, group: true, admin: true, desc: 'Clear a member\'s warning', run: async c => {
+cmd({ name: 'clearwarn', alias: ['unwarn'], category: G, group: true, owner: true, desc: 'Clear a member\'s warning', run: async c => {
   const t = c.target();
   if (!t) return c.reply(`Mention/reply to a user or enter a number.\nExample: ${c.prefix}clearwarn @user`);
   const tNum = c.num(t);
@@ -275,7 +291,7 @@ cmd({ name: 'clearwarn', alias: ['unwarn'], category: G, group: true, admin: tru
   await c.sock.sendMessage(c.from, { text: `✅ The warning for @${tNum} has been cleared.`, mentions: [t] }, { quoted: c.m });
 }});
 
-cmd({ name: 'welcome', category: G, group: true, admin: true, desc: '👋 Welcome/Goodbye on/off', run: async c => {
+cmd({ name: 'welcome', category: G, group: true, owner: true, desc: '👋 Welcome/Goodbye on/off', run: async c => {
   const v = (c.args[0] || '').toLowerCase();
   if (!['on', 'off'].includes(v)) return c.reply(`${c.prefix}welcome on  or  ${c.prefix}welcome off\nCurrent: ${c.settings.welcome[c.from] ? 'ON' : 'OFF'}`);
   c.settings.welcome[c.from] = v === 'on'; c.save();
@@ -330,7 +346,7 @@ cmd({ name: 'automention', alias: ['mention'], category: G, owner: true, desc: '
   );
 }});
 
-cmd({ name: 'rules', alias: ['postrules'], category: G, desc: 'Send the Group/Channel illegal-activity rules notice', run: async c => {
+cmd({ name: 'rules', alias: ['postrules'], category: G, owner: true, desc: 'Send the Group/Channel illegal-activity rules notice', run: async c => {
   const arg = (c.args[0] || '').toLowerCase();
   if (arg === 'all') {
     if (!c.isOwner) return c.reply('⛔ Only the owner can broadcast to all groups.');
