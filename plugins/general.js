@@ -18,7 +18,7 @@ function visibleCategories(c) {
   const byCat = {};
   for (const x of registry) {
     if (disabled.has(x.name)) continue;
-    if (x.owner && !c.isOwner) continue;
+    if ((x.owner || x.admin) && !c.isOwner) continue;
     (byCat[x.category] ||= []).push(x);
   }
   const ordered = [];
@@ -51,7 +51,7 @@ function headerBlock(c, total) {
 function formatCategoryScreen(c, cat) {
   const brand = brandName(c);
   const rows = cat.cmds.map(x =>
-    `  ▸ *${c.prefix}${x.name}*${x.owner ? ' 🔒' : ''}${x.desc ? `\n     _${x.desc}_` : ''}`
+    `  ▸ *${c.prefix}${x.name}*${(x.owner || x.admin) ? ' 🔒' : ''}${x.desc ? `\n     _${x.desc}_` : ''}`
   ).join('\n');
   return (
     `${cat.icon} *${cat.label}* (${cat.cmds.length}) · _${brand}_\n` +
@@ -67,7 +67,7 @@ function formatFullMenu(c, cats) {
   let t = headerBlock(c, total);
   for (const cat of cats) {
     t += `\n${cat.icon} *${cat.label.toUpperCase()}*\n`;
-    t += cat.cmds.map(x => `  • *${c.prefix}${x.name}*${x.owner ? ' 🔒' : ''}${x.desc ? ` — ${x.desc}` : ''}`).join('\n') + '\n';
+    t += cat.cmds.map(x => `  • *${c.prefix}${x.name}*${(x.owner || x.admin) ? ' 🔒' : ''}${x.desc ? ` — ${x.desc}` : ''}`).join('\n') + '\n';
   }
   return t.trim();
 }

@@ -29,10 +29,11 @@ cmd({ name: 'store', alias: ['tools', 'rent'], category: ST, desc: 'Browse avail
   if (!list.length) return c.reply('No tools are currently available in the store.');
   c.reply(
     '🛒 *Available Tools*\n\n' +
-    list.map(p =>
-      `*${p.id}.* ${p.name}\n   💵 ${config.money(p.price)}${p.days ? ` / ${p.days} day${p.days === 1 ? '' : 's'}` : ''} — ${D.stockCount(p.id) ? '✅ In stock' : '❌ Out of stock'}` +
-      (p.description ? '\n   ' + p.description : '')
-    ).join('\n\n') +
+    list.map(p => {
+      const dur = D.fmtDuration(p.days, p.hours);
+      return `*${p.id}.* ${p.name}\n   💵 ${config.money(p.price)}${dur ? ` / ${dur}` : ''} — ${D.stockCount(p.id) ? '✅ In stock' : '❌ Out of stock'}` +
+        (p.description ? '\n   ' + p.description : '');
+    }).join('\n\n') +
     `\n\nTo purchase: *${c.prefix}buy <number>*`
   );
 }});
@@ -132,7 +133,7 @@ cmd({ name: 'myorders', category: ST, desc: 'View your recent orders', run: c =>
   c.reply(r.length
     ? r.map(o =>
         `*${o.id}* ${o.pn} — ${config.money(o.amount)}\n${STATUS[o.status] || o.status}` +
-        (o.expires_at ? '\n⏳ Expires: ' + new Date(o.expires_at).toLocaleDateString('en-US') : '')
+        (o.expires_at ? '\n⏳ Expires: ' + new Date(o.expires_at).toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : '')
       ).join('\n\n') + `\n\nResend credentials: ${c.prefix}resend <order>`
     : 'You have no orders yet.');
 }});
@@ -156,6 +157,33 @@ cmd({ name: 'reject', category: ST, owner: true, desc: 'Reject a pending order',
   db.prepare("UPDATE orders SET status='rejected' WHERE id=?").run(o.id);
   await c.sock.sendMessage(o.chat_jid, { text: `❌ Payment for Order ${o.id} could not be verified. Please contact the owner if you have any questions.` });
   c.reply('🚫 Rejected.');
+}});
+
+cmd({ name: 'setsoldgroup', alias: ['soldgroup', 'verifygroup', 'loggroup'], category: ST, owner: true, desc: 'Set this group as the Developer/Owner sold-account verification log group', run: async c => {
+  const arg = (c.args[0] || '').trim();
+  if (arg.toLowerCase() === 'off') {
+    c.settings.soldGroupJid = '';
+    c.save();
+    return c.reply('🔕 Sold-account verification group logging disabled.');
+  }
+  if (/^\d[\w.-]*@g\.us$/i.test(arg)) {
+    c.settings.soldGroupJid = arg;
+    c.settings.soldNotify = true;
+    c.save();
+    return c.reply(`✅ Sold-account verification logs set to: \`${arg}\``);
+  }
+  if (c.isGroup) {
+    c.settings.soldGroupJid = c.from;
+    c.settings.soldNotify = true;
+    c.save();
+    const meta = await c.meta().catch(() => null);
+    return c.reply(`✅ *Sold-Account Verification Group Connected!*\nGroup: *${meta?.subject || c.from}*\n\nWhenever an account is sold & delivered, its username, password, sold time, and expiry time will be posted here.`);
+  }
+  const cur = c.settings.soldGroupJid;
+  c.reply(
+    `🧾 *Sold-Account Verification Group*\nCurrent: ${cur ? `\`${cur}\`` : '_Not set_'}\n\n` +
+    `Run *${c.prefix}setsoldgroup* inside your Owner/Developer WhatsApp group to link it, or run *${c.prefix}setsoldgroup off* to disable.`
+  );
 }});
 
 cmd({ name: 'addstock', category: ST, owner: true, desc: '.addstock <toolNo> user:pass', run: c => {

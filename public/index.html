@@ -113,6 +113,9 @@ const money=n=>{const v=Number(n||0),sym=me?.currencySymbol||'$',z=['Rs ','\u20b
 const fd=ms=>ms?new Date(ms).toLocaleDateString('en-US',{day:'2-digit',month:'short',year:'numeric'}):'—';
 const fdt=ms=>ms?new Date(ms).toLocaleString('en-US',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
 const daysLeft=ms=>Math.ceil((ms-Date.now())/864e5);
+const timeLeft=ms=>{const r=ms-Date.now();if(r<=0)return'Expired';if(r<864e5){const h=Math.floor(r/36e5),m=Math.floor((r%36e5)/6e4);return h>0?`${h}h ${m}m left`:`${Math.max(1,m)}m left`}return Math.ceil(r/864e5)+'d left'};
+const fmtDur=(d,h)=>{const p=[];if(+d>0)p.push(+d+(+d===1?' day':' days'));if(+h>0)p.push(+h+(+h===1?' hour':' hours'));return p.join(' ')};
+const DUR_PRESETS=[['1 Hour',0,1],['3 Hours',0,3],['6 Hours',0,6],['12 Hours',0,12],['24 Hours',0,24],['72 Hours',0,72],['1 Day',1,0],['18 Days',18,0],['19 Days',19,0],['20 Days',20,0],['28 Days',28,0]];
 const val=id=>{const e=document.getElementById(id);return e?e.value:''};
 let me=null,pubCfg={allowSignup:true,defaultSignupDays:0,version:'2.1.0'},authTab='login',timers={},waMode='qr',waPrefix='1',waKey='',waTick=null;
 
@@ -197,7 +200,7 @@ function openProfileModal(){
     title:`My Account · ${roleLabel(me.role)}`,
     html:`<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
       ${roleBadge(me.role)}
-      <span class="badge">${me.role==='super'||me.unlimited||me.expires_at===-1?'Unlimited':(daysLeft(me.expires_at)+' days left')}</span>
+      <span class="badge">${me.role==='super'||me.unlimited||me.expires_at===-1?'Unlimited':timeLeft(me.expires_at)}</span>
       <span class="badge"><code>@${esc(me.username)}</code></span>
     </div>
     <label class="field"><span>Display Name</span><input id="prn" maxlength="50" value="${esc(me.name)}"></label>
@@ -253,7 +256,7 @@ function render(){
 }
 addEventListener('hashchange',()=>me&&render());
 async function boot(){try{me=await api('/me')}catch{return showLogin()}shell()}
-const subBanner=()=>{if(me.role==='super'||me.unlimited||me.expires_at===-1)return'';if(!me.running)return`<div class="banner bad">${ic('alert')}<div><b>Account paused.</b><br>Your subscription has ended or the account is suspended. The bot is not answering customers. Contact your provider to renew.</div></div>`;const d=daysLeft(me.expires_at);return d<=7?`<div class="banner warn">${ic('clock')}<div><b>${d<=0?'Expires today':d+' day'+(d>1?'s':'')+' left.'}</b><br>Renew soon so your bot keeps answering customers.</div></div>`:''};
+const subBanner=()=>{if(me.role==='super'||me.unlimited||me.expires_at===-1)return'';if(!me.running)return`<div class="banner bad">${ic('alert')}<div><b>Account paused.</b><br>Your subscription has ended or the account is suspended. The bot is not answering customers. Contact your provider to renew.</div></div>`;const r=me.expires_at-Date.now();return r<=7*864e5?`<div class="banner warn">${ic('clock')}<div><b>${timeLeft(me.expires_at)}.</b><br>Renew soon so your bot keeps answering customers.</div></div>`:''};
 
 /* ---------- WhatsApp connect card ---------- */
 const COUNTRIES=[['1','🇺🇸 +1'],['44','🇬🇧 +44'],['971','🇦🇪 +971'],['966','🇸🇦 +966'],['91','🇮🇳 +91'],['92','🇵🇰 +92'],['880','🇧🇩 +880']];
@@ -319,7 +322,7 @@ async function vHome(){
   const tr=pf?.traffic;
   main(`<div class="pagehead"><div><h1>${me.role==='super'?'Super Admin Dashboard':me.role==='admin'?'Reseller Admin Panel':'Hello, '+esc(me.name.split(' ')[0])+' 👋'}</h1><span class="mut" style="font-size:13px">${esc(roleLabel(me.role))} · @${esc(me.username)}</span></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      ${me.role==='super'?'<span class="badge ok">Super Admin</span>':me.unlimited||me.expires_at===-1?'<span class="badge ok">Active · Unlimited</span>':me.running?`<span class="badge ok">${daysLeft(me.expires_at)} days left</span>`:''}
+      ${me.role==='super'?'<span class="badge ok">Super Admin</span>':me.unlimited||me.expires_at===-1?'<span class="badge ok">Active · Unlimited</span>':me.running?`<span class="badge ok">${timeLeft(me.expires_at)}</span>`:''}
       ${me.role==='super'?'<a class="btn pri sm" href="#/admins">'+ic('plus',15)+' Add Reseller / User</a>':me.role==='admin'?'<a class="btn pri sm" href="#/resellers">'+ic('plus',15)+' Add Reseller</a>':''}
     </div></div>${subBanner()}
   ${pf?`
@@ -392,18 +395,18 @@ async function vHistory(){
 }
 
 /* ---------- shared plan helper for reseller & super ---------- */
-const planOpts=pl=>'<option value="__unlim">Unlimited (No Expiry)</option>'+pl.map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.days} days</option>`).join('')+'<option value="">Custom days…</option>';
-const planBody=(pl,pre)=>`<div class="grid2"><label class="field"><span>Validity / Plan</span><select id="${pre}pl">${planOpts(pl)}</select></label><label class="field" id="${pre}cw" style="display:none"><span>Days</span><input id="${pre}d" type="number" min="1" max="3650" inputmode="numeric"></label></div>`;
-const planVal=pre=>{const v=val(pre+'pl');if(v==='__unlim')return{unlimited:true};return v?{planId:+v}:{days:val(pre+'d')}};
-const planBind=pre=>{$('#'+pre+'pl').onchange=e=>{$('#'+pre+'cw').style.display=e.target.value?'none':'block'}};
+const planOpts=pl=>'<option value="__unlim">Unlimited (No Expiry)</option>'+(pl.length?`<optgroup label="Saved Plans">${pl.map(p=>`<option value="${p.id}">${esc(p.name)} · ${esc(fmtDur(p.days,p.hours)||p.days+' days')}</option>`).join('')}</optgroup>`:'')+`<optgroup label="Quick Hours & Days">${DUR_PRESETS.map(x=>`<option value="p:${x[1]}:${x[2]}">${x[0]}</option>`).join('')}</optgroup>`+'<option value="">Custom Hours / Days…</option>';
+const planBody=(pl,pre)=>`<div class="field"><span>Validity / Plan</span><select id="${pre}pl">${planOpts(pl)}</select></div><div class="grid2" id="${pre}cw" style="display:none"><label class="field"><span>Days</span><input id="${pre}d" type="number" min="0" max="3650" inputmode="numeric" placeholder="0"></label><label class="field"><span>Hours</span><input id="${pre}h" type="number" min="0" max="87600" inputmode="numeric" placeholder="0"></label></div>`;
+const planVal=pre=>{const v=val(pre+'pl');if(v==='__unlim')return{unlimited:true};if(v.startsWith('p:')){const[,d,h]=v.split(':');return{days:+d,hours:+h}}return v?{planId:+v}:{days:+val(pre+'d')||0,hours:+val(pre+'h')||0}};
+const planBind=pre=>{$('#'+pre+'pl').onchange=e=>{const v=e.target.value;if(v===''){ $('#'+pre+'cw').style.display='grid'; }else if(v.startsWith('p:')){const[,d,h]=v.split(':');$('#'+pre+'d').value=d;$('#'+pre+'h').value=h;$('#'+pre+'cw').style.display='grid';}else{$('#'+pre+'cw').style.display='none'}}};
 
 function accountCard(x,pl,reload,epBase,isSup=false){
   const unlim=x.unlimited||x.expires_at===-1;
-  const d=daysLeft(x.expires_at);
-  const tone=!x.active?'bad':!x.running?'bad':unlim?'ok':d<=7?'warn':'ok';
-  const badgeTxt=!x.active?'Suspended':!x.running?'Expired':unlim?'Unlimited':d+' days left';
+  const remMs=x.expires_at-Date.now();
+  const tone=!x.active?'bad':!x.running?'bad':unlim?'ok':remMs<=7*864e5?'warn':'ok';
+  const badgeTxt=!x.active?'Suspended':!x.running?'Expired':unlim?'Unlimited':timeLeft(x.expires_at);
   return `<div class="card"><div class="ch" style="margin-bottom:8px"><div><h2>${esc(x.name)} ${roleBadge(x.role)} ${x.brandName?`<span class="badge blue">🏷️ ${esc(x.botName)}</span>`:''}</h2><p class="sub">@${esc(x.username)}${x.phone?' · +'+esc(x.phone):''} · Joined ${fd(x.created)}</p></div><span class="badge ${tone}">${badgeTxt}</span></div>
-  <p class="mut" style="font-size:13px">${unlim?'No automatic expiry':(x.running?'Renews':'Ended')+': '+fd(x.expires_at)}${x.last_seen?' · Seen '+fdt(x.last_seen):''}<br>WhatsApp: <b>${esc(x.wa.state==='connected'?'+'+x.wa.number:x.wa.state==='closed'?'Reconnecting':x.wa.state)}</b> · ${x.usage?.waMsgs||0} msgs · ${x.usage?.waCmds||0} cmds · ${x.usage?.guardHits||0} guard · ${x.usage?.httpReqs||0} reqs<br>Store: ${x.orders} orders · ${money(x.revenue)} sales</p>
+  <p class="mut" style="font-size:13px">${unlim?'No automatic expiry':(x.running?'Renews':'Ended')+': '+fdt(x.expires_at)}${x.last_seen?' · Seen '+fdt(x.last_seen):''}<br>WhatsApp: <b>${esc(x.wa.state==='connected'?'+'+x.wa.number:x.wa.state==='closed'?'Reconnecting':x.wa.state)}</b> · ${x.usage?.waMsgs||0} msgs · ${x.usage?.waCmds||0} cmds · ${x.usage?.guardHits||0} guard · ${x.usage?.httpReqs||0} reqs<br>Store: ${x.orders} orders · ${money(x.revenue)} sales</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
     ${isSup?`<button class="btn sm" data-vh="${x.id}" data-n="${esc(x.username)}">History</button>`:''}
     <button class="btn pri sm" data-e="${x.id}" data-n="${esc(x.name)}">Extend</button>
@@ -471,10 +474,16 @@ async function vAdmins(){
 /* ---------- store & payments & plans ---------- */
 async function vProducts(){
   const list=await api('/products');
-  const addTool=()=>modal({title:'New tool',html:`<label class="field"><span>Name</span><input id="pn" maxlength="80" placeholder="e.g. Pro Tool License – 1 Month"></label><div class="grid2"><label class="field"><span>Price (${esc(me?.currency||'USD')})</span><input id="pp" type="number" step="any" inputmode="decimal" min="0.01"></label><label class="field"><span>Validity (days)</span><input id="pd" type="number" inputmode="numeric" min="0" placeholder="0 = no limit"></label></div><label class="field"><span>Description (optional)</span><input id="pdsc" maxlength="300"></label>`,
-    actions:[{label:'Cancel'},{label:'Add tool',cls:'pri',fn:async()=>{await api('/products','POST',{name:val('pn'),price:val('pp'),days:val('pd'),description:val('pdsc')});toast('Tool added');vProducts();}}]});
+  const addTool=()=>{modal({title:'New tool',html:`<label class="field"><span>Name</span><input id="pn" maxlength="80" placeholder="e.g. Pro Tool License – 6 Hours"></label><label class="field"><span>Price (${esc(me?.currency||'USD')})</span><input id="pp" type="number" step="any" inputmode="decimal" min="0.01"></label>
+  <div style="font-size:12.5px;font-weight:650;color:var(--mut);margin-bottom:6px">Validity Presets (Hours / Days)</div>
+  <div class="chips" id="ptp"><button type="button" class="chip" data-td="0" data-th="0">No Limit</button>${DUR_PRESETS.map(x=>`<button type="button" class="chip" data-td="${x[1]}" data-th="${x[2]}">${x[0]}</button>`).join('')}</div>
+  <div class="grid2"><label class="field"><span>Custom Days</span><input id="pd" type="number" inputmode="numeric" min="0" placeholder="0"></label><label class="field"><span>Custom Hours</span><input id="ph" type="number" inputmode="numeric" min="0" placeholder="0"></label></div>
+  <label class="field"><span>Description (optional)</span><input id="pdsc" maxlength="300"></label>`,
+    actions:[{label:'Cancel'},{label:'Add tool',cls:'pri',fn:async()=>{await api('/products','POST',{name:val('pn'),price:val('pp'),days:val('pd'),hours:val('ph'),description:val('pdsc')});toast('Tool added');vProducts();}}]});
+    $$('#ptp [data-td]').forEach(b=>b.onclick=()=>{$('#pd').value=b.dataset.td;$('#ph').value=b.dataset.th;$$('#ptp [data-td]').forEach(x=>x.classList.toggle('on',x===b))});
+  };
   main(`<div class="pagehead"><h1>Tools</h1><button class="btn pri" id="np">${ic('plus',18)} Add tool</button></div>${subBanner()}
-  ${list.length?`<div class="pgrid">${list.map(p=>{const tot=p.stock+p.sold,pct=tot?Math.round(p.stock/tot*100):0;return `<div class="card"><div class="ch" style="margin-bottom:6px"><div><h2>${esc(p.name)}</h2><p class="sub">#${p.id} · ${money(p.price)}${p.days?' / '+p.days+' days':''}</p></div><span class="badge ${p.stock?'ok':'bad'}">${p.stock?p.stock+' in stock':'Out of stock'}</span></div>${p.description?`<p class="mut" style="font-size:13px">${esc(p.description)}</p>`:''}<div class="bar"><i style="width:${pct}%"></i></div><p class="mut" style="font-size:12.5px">${p.sold} sold · ${p.stock} available</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri sm" data-s="${p.id}" data-n="${esc(p.name)}">${ic('plus',15)} Add stock</button><button class="btn danger sm" data-d="${p.id}">${ic('trash',15)}</button></div></div>`}).join('')}</div>`:`<div class="card">${empty('box','No tools yet','Add the tools you rent out, then upload their account logins as stock.')}</div>`}`);
+  ${list.length?`<div class="pgrid">${list.map(p=>{const tot=p.stock+p.sold,pct=tot?Math.round(p.stock/tot*100):0,dur=fmtDur(p.days,p.hours);return `<div class="card"><div class="ch" style="margin-bottom:6px"><div><h2>${esc(p.name)}</h2><p class="sub">#${p.id} · ${money(p.price)}${dur?' / '+esc(dur):''}</p></div><span class="badge ${p.stock?'ok':'bad'}">${p.stock?p.stock+' in stock':'Out of stock'}</span></div>${p.description?`<p class="mut" style="font-size:13px">${esc(p.description)}</p>`:''}<div class="bar"><i style="width:${pct}%"></i></div><p class="mut" style="font-size:12.5px">${p.sold} sold · ${p.stock} available</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri sm" data-s="${p.id}" data-n="${esc(p.name)}">${ic('plus',15)} Add stock</button><button class="btn danger sm" data-d="${p.id}">${ic('trash',15)}</button></div></div>`}).join('')}</div>`:`<div class="card">${empty('box','No tools yet','Add the tools you rent out, then upload their account logins as stock.')}</div>`}`);
   $('#np').onclick=addTool;
   $$('[data-s]').forEach(b=>b.onclick=()=>{const id=b.dataset.s;modal({title:'Add stock · '+b.dataset.n,html:`<label class="field"><span>One account per line</span><textarea id="stx" placeholder="username:password&#10;username2:password2"></textarea><small id="scnt">0 valid lines</small></label>`,
     actions:[{label:'Cancel'},{label:'Add stock',cls:'pri',fn:async()=>{const r=await api('/products/'+id+'/stock','POST',{text:val('stx')});if(!r.added){toast('No valid lines found','err');return false}toast(r.added+' accounts added');vProducts()}}]});
@@ -520,9 +529,14 @@ async function vPayments(){
 }
 async function vPlans(){
   const pl=await api('/super/plans');
-  main(`<div class="pagehead"><h1>Plans</h1></div><div class="card"><div class="list">${pl.map(p=>`<div class="row"><div class="l"><b>${esc(p.name)}</b><span class="mut" style="font-size:13px">${p.days} days${p.price?' · '+money(p.price):''}</span></div><button class="btn danger sm" data-x="${p.id}">${ic('trash',15)}</button></div>`).join('')||empty('layers','No plans','Add a plan below.')}</div></div>
-  <div class="card"><h2 style="margin-bottom:12px">Add custom plan</h2><div class="grid3"><label class="field"><span>Name</span><input id="n" placeholder="e.g. 45 Days"></label><label class="field"><span>Days</span><input id="d" type="number" inputmode="numeric"></label><label class="field"><span>Price (${esc(me?.currency||'USD')}, optional)</span><input id="pr" type="number" step="any" inputmode="decimal"></label></div><button class="btn pri" id="a">${ic('plus',18)} Add plan</button></div>`);
-  $('#a').onclick=()=>run(async()=>{await api('/super/plans','POST',{name:val('n'),days:val('d'),price:val('pr')});toast('Plan added');vPlans()});
+  main(`<div class="pagehead"><h1>Plans</h1></div><div class="card"><div class="list">${pl.map(p=>{const dur=fmtDur(p.days,p.hours)||(p.days+' days');return `<div class="row"><div class="l"><b>${esc(p.name)}</b><span class="mut" style="font-size:13px">${esc(dur)}${p.price?' · '+money(p.price):''}</span></div><button class="btn danger sm" data-x="${p.id}">${ic('trash',15)}</button></div>`}).join('')||empty('layers','No plans','Add a plan below.')}</div></div>
+  <div class="card"><h2 style="margin-bottom:10px">Add custom plan (Hours or Days)</h2>
+  <div class="chips" id="plp">${DUR_PRESETS.map(x=>`<button type="button" class="chip" data-pn="${esc(x[0])}" data-pd="${x[1]}" data-ph="${x[2]}">${x[0]}</button>`).join('')}</div>
+  <div class="grid2"><label class="field"><span>Plan Name</span><input id="n" placeholder="e.g. 6 Hours / 20 Days"></label><label class="field"><span>Price (${esc(me?.currency||'USD')}, optional)</span><input id="pr" type="number" step="any" inputmode="decimal" placeholder="0"></label></div>
+  <div class="grid2"><label class="field"><span>Days</span><input id="d" type="number" min="0" inputmode="numeric" placeholder="0"></label><label class="field"><span>Hours</span><input id="h" type="number" min="0" inputmode="numeric" placeholder="0"></label></div>
+  <button class="btn pri" id="a">${ic('plus',18)} Add plan</button></div>`);
+  $$('#plp [data-pn]').forEach(b=>b.onclick=()=>{$('#n').value=b.dataset.pn;$('#d').value=b.dataset.pd;$('#h').value=b.dataset.ph;$$('#plp [data-pn]').forEach(x=>x.classList.toggle('on',x===b))});
+  $('#a').onclick=()=>run(async()=>{await api('/super/plans','POST',{name:val('n'),days:val('d'),hours:val('h'),price:val('pr')});toast('Plan added');vPlans()});
   $$('[data-x]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('Users already on this plan are not affected.','Delete plan',true)){await api('/super/plans/'+b.dataset.x,'DELETE');vPlans()}}));
 }
 
@@ -538,7 +552,7 @@ async function vCommands(){
     const list=d.commands.filter(c=>(ccat==='all'||c.category===ccat)&&(!q||c.name.includes(q)||(c.desc||'').toLowerCase().includes(q)));
     $('#clist').innerHTML=list.map(c=>{
       const on=!dis.has(c.name);
-      const badge=c.owner?'<span class="badge warn">Owner</span>':c.group?'<span class="badge blue">Group</span>':'<span class="badge">Public</span>';
+      const badge=(c.owner||c.admin)?'<span class="badge warn">Bot Admin</span>':c.group?'<span class="badge blue">Group Info</span>':'<span class="badge">Public</span>';
       return `<div class="row"><div class="l"><b><code>${esc(d.prefix+c.name)}</code> ${badge} <span class="badge">${esc(c.category)}</span></b><span class="mut" style="font-size:13px">${esc(c.desc||'No description')}${c.alias?.length?' · aliases: '+c.alias.map(a=>esc(d.prefix+a)).join(', '):''}</span></div><label class="sw"><input type="checkbox" data-cmd="${esc(c.name)}" ${on?'checked':''} ${c.core?'disabled':''}><span></span></label></div>`;
     }).join('')||empty('cmd','No matching commands','Try another filter or search.');
     $$('[data-cmd]').forEach(el=>el.onchange=()=>run(async()=>{
@@ -558,6 +572,11 @@ async function vCommands(){
   <div class="chips" id="rch">${REACTS.map(r=>`<button type="button" class="chip ${d.react===r?'on':''}" data-re="${esc(r)}">${r==='off'?'Off':r}</button>`).join('')}</div>
   <label class="field"><span>Custom Reaction Emoji (or "off")</span><input id="bre" maxlength="8" value="${esc(d.react)}" placeholder="✅ or 🐍"></label>
   <button class="btn pri" id="bsv">Save Bot Settings</button></div>
+  <div class="card"><div class="ch"><div><h2>🧾 Sold-Account Verification Group (Owner / Developer)</h2><p class="sub">Posts delivered username, password, sold time & expiry time to your verification group after every sale so you can rotate passwords on expiry. Or send <code>${esc(d.prefix)}setsoldgroup</code> in that group.</p></div><label class="sw"><input type="checkbox" id="sge" ${d.soldNotify!==false?'checked':''}><span></span></label></div>
+  <div class="grid2"><label class="field"><span>Select Connected WhatsApp Group</span><select id="sgsel"><option value="">Loading groups…</option></select></label>
+  <label class="field"><span>Or Group JID (@g.us)</span><input id="sgjid" value="${esc(d.soldGroupJid||'')}" placeholder="e.g. 120363000111@g.us"></label></div>
+  ${me.role==='super'?`<div class="row" style="display:flex;justify-content:space-between;align-items:center;padding:6px 0 10px"><div class="l"><b>Also forward ALL reseller/user platform sales to Developer Group</b><span class="mut" style="font-size:12.5px">Sends verification logs from every store on this platform to the Main Owner Developer Group below.</span></div><label class="sw"><input type="checkbox" id="dsge" ${d.globalSoldGroupOn?'checked':''}><span></span></label></div><label class="field"><span>Main Owner / Developer Group JID (optional global log)</span><input id="dsgjid" value="${esc(d.globalSoldGroupJid||'')}" placeholder="Blank = same as above, or 120363...@g.us"></label>`:''}
+  <button class="btn pri" id="sgsv">Save Verification Group</button></div>
   <div class="card"><div class="ch"><div><h2>Group Auto-Guard (24/7)</h2><p class="sub">Automatically deletes restricted posts and mentions the violator + Admin in all groups where your bot is admin — never auto-kicks members.</p></div><label class="sw"><input type="checkbox" id="ge" ${d.guard?.enabled!==false?'checked':''}><span></span></label></div>
   <div class="row" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0 12px"><div class="l"><b>Block WhatsApp Group & Channel Links</b><span class="mut" style="font-size:13px">Deletes only WhatsApp group invites, WhatsApp channel links & forwarded channel posts (no auto-kick). Normal websites & promo links are allowed.</span></div><label class="sw"><input type="checkbox" id="gl" ${d.guard?.links!==false?'checked':''}><span></span></label></div>
   <label class="field"><span>Blocked Spam Keywords — Auto-Delete & Alert Admin (comma separated)</span><input id="gk" value="${esc((d.guard?.keywords||[]).join(', '))}" placeholder="imei, patch, plugin"></label>
@@ -587,6 +606,8 @@ async function vCommands(){
   <div class="list" id="clist"></div></div>`);
   $$('[data-re]').forEach(b=>b.onclick=()=>{const v=b.dataset.re;$('#bre').value=v;$$('[data-re]').forEach(x=>x.classList.toggle('on',x===b))});
   $('#bsv').onclick=()=>run(async()=>{const bbn=val('bbn').trim();await api('/bot/settings','POST',{brandName:bbn,prefix:val('bp'),mode:val('bm'),menuStyle:val('bms'),react:val('bre')});me.brandName=bbn;me.botName=bbn||d.defaultBrand||'iKickPro';document.title=me.botName+' · Control Panel';$$('.brand b').forEach(el=>{el.textContent=me.botName});toast('Bot & brand settings saved');vCommands()});
+  api('/bot/groups').then(gr=>{const sel=$('#sgsel');if(!sel)return;if(!gr.connected){sel.innerHTML='<option value="">Connect WhatsApp first or paste @g.us JID →</option>';return}sel.innerHTML='<option value="">-- Select a WhatsApp Group --</option>'+gr.groups.map(g=>`<option value="${esc(g.jid)}" ${g.jid===d.soldGroupJid?'selected':''}>${esc(g.subject)} (${g.members} members)</option>`).join('');sel.onchange=()=>{if(sel.value)$('#sgjid').value=sel.value}}).catch(()=>{const sel=$('#sgsel');if(sel)sel.innerHTML='<option value="">Paste @g.us Group JID →</option>'});
+  $('#sgsv').onclick=()=>run(async()=>{const body={soldNotify:$('#sge').checked,soldGroupJid:val('sgjid')};if(me.role==='super'){body.globalSoldGroupOn=$('#dsge').checked;body.globalSoldGroupJid=val('dsgjid')||val('sgjid')}await api('/bot/settings','POST',body);toast('Sold-account verification group saved');vCommands()});
   $('#gsv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{guard:{enabled:$('#ge').checked,links:$('#gl').checked,keywords:val('gk').split(',').map(s=>s.trim()).filter(Boolean)}});toast('Auto-Guard updated');vCommands()});
   $('#bwsv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{badWords:{enabled:$('#bwe').checked,muteMinutes:val('bwm'),words:val('bww').split(',').map(s=>s.trim()).filter(Boolean)}});toast('Bad-word mute settings saved');vCommands()});
   $('#msv').onclick=()=>run(async()=>{await api('/bot/settings','POST',{mention:{enabled:$('#me2').checked,number:val('mn2'),mode:val('mm2'),cooldownSec:val('mc2'),text:val('mt2'),keywords:val('mk2').split(',').map(s=>s.trim()).filter(Boolean)}});toast('Auto-Mention saved');vCommands()});
