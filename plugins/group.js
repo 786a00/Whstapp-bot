@@ -5,12 +5,14 @@ const G = 'group';
 
 async function stealthTagAll(c) {
   const m = await c.meta();
-  const ids = m.participants.map(p => p.id);
+  const botNums = new Set([c.num(c.sock.user?.id), c.num(c.sock.user?.lid)].filter(Boolean));
+  const ids = m.participants.map(p => p.id).filter(pid => pid && !botNums.has(c.num(pid)));
   const escP = c.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const stripTrail = t => String(t || '').replace(new RegExp(`\\n+\\s*${escP}(?:tagall|everyone|hidetag)\\s*$`, 'i'), '').trim();
 
   // Delete trigger command message so group members never see .tagall / .hidetag.
   await c.sock.sendMessage(c.from, { delete: c.m.key }).catch(() => {});
+  await new Promise(r => setTimeout(r, 300 + Math.floor(Math.random() * 350)));
 
   const md = await c.media(['imageMessage', 'videoMessage', 'documentMessage']).catch(() => null);
   const body = (c.rawBody || '').trim();
@@ -43,6 +45,13 @@ act('promote', 'promote', 'Make admin', '⬆️ Promoted:');
 act('demote', 'demote', 'Remove admin', '⬇️ Demoted:');
 
 cmd({ name: 'kickall', category: G, group: true, owner: true, botAdmin: true, desc: 'Remove all members from the group', run: async c => {
+  if ((c.session?.restrictedUntil || 0) > Date.now()) {
+    return c.reply('⏳ Account is in a WhatsApp restriction cooldown. Try again after it lifts.');
+  }
+  const lockKey = 'kickall:' + c.from;
+  if (c.session?.locks?.has(lockKey)) {
+    return c.reply('⏳ Kickall is already running in this group.');
+  }
   const meta = await c.meta();
   const botNums = new Set([c.num(c.sock.user?.id), c.num(c.sock.user?.lid)].filter(Boolean));
   const senderNums = new Set([c.num(c.sender), c.num(c.senderAlt)].filter(Boolean));
@@ -59,45 +68,77 @@ cmd({ name: 'kickall', category: G, group: true, owner: true, botAdmin: true, de
 
   if (!targets.length) return c.reply('ℹ️ There are no members to remove in this group.');
 
+  c.session.locks ||= new Set();
+  c.session.locks.add(lockKey);
   await c.react('🐍');
-  let removed = 0, failed = 0;
+  let removed = 0, failed = 0, stoppedEarly = false;
 
-  for (let i = 0; i < targets.length; i += 5) {
-    const batch = targets.slice(i, i + 5);
-    try {
-      const res = await c.sock.groupParticipantsUpdate(c.from, batch, 'remove');
-      if (Array.isArray(res) && res.length) {
-        for (const item of res) {
-          if (!item?.status || String(item.status) === '200') removed++;
-          else failed++;
-        }
-      } else {
-        removed += batch.length;
+  const isBanErr = (err, status) => {
+    const code = String(status ?? err?.output?.statusCode ?? err?.statusCode ?? err?.data?.reason ?? '');
+    return ['403', '429', '463'].includes(code) || /restricted|timelock|rate.?limit|forbidden/i.test(String(err?.message || ''));
+  };
+
+  try {
+    for (let i = 0; i < targets.length; i += 5) {
+      if (c.session.stale || c.session.state !== 'connected' || (c.session.restrictedUntil || 0) > Date.now()) {
+        stoppedEarly = true;
+        break;
       }
-    } catch {
-      for (const jid of batch) {
-        try {
-          const r = await c.sock.groupParticipantsUpdate(c.from, [jid], 'remove');
-          if (!r?.[0]?.status || String(r[0].status) === '200') removed++;
-          else failed++;
-        } catch {
-          failed++;
+      const batch = targets.slice(i, i + 5);
+      try {
+        const res = await c.sock.groupParticipantsUpdate(c.from, batch, 'remove');
+        if (Array.isArray(res) && res.length) {
+          for (const item of res) {
+            if (!item?.status || String(item.status) === '200') removed++;
+            else {
+              failed++;
+              if (isBanErr(null, item.status)) stoppedEarly = true;
+            }
+          }
+          if (stoppedEarly) break;
+        } else {
+          removed += batch.length;
         }
+      } catch (err) {
+        if (isBanErr(err)) {
+          stoppedEarly = true;
+          failed += batch.length;
+          break;
+        }
+        for (const jid of batch) {
+          try {
+            const r = await c.sock.groupParticipantsUpdate(c.from, [jid], 'remove');
+            if (!r?.[0]?.status || String(r[0].status) === '200') removed++;
+            else {
+              failed++;
+              if (isBanErr(null, r?.[0]?.status)) { stoppedEarly = true; break; }
+            }
+          } catch (e2) {
+            failed++;
+            if (isBanErr(e2)) { stoppedEarly = true; break; }
+          }
+        }
+        if (stoppedEarly) break;
+      }
+      if (i + 5 < targets.length) {
+        await new Promise(r => setTimeout(r, 2000 + Math.floor(Math.random() * 1500)));
       }
     }
-    if (i + 5 < targets.length) await new Promise(r => setTimeout(r, 700));
+  } finally {
+    const t = setTimeout(() => c.session?.locks?.delete(lockKey), 3000);
+    if (typeof t.unref === 'function') t.unref();
   }
 
   c.clearGroupMeta();
   const doneEmoji = c.settings.react && c.settings.react !== 'off' ? c.settings.react : '✅';
   await c.react(doneEmoji);
-  await c.reply(`🧹 *Kickall Complete*\n✅ Removed: *${removed}*${failed ? `\n⚠️ Failed/Skipped: *${failed}*` : ''}`);
+  await c.reply(`🧹 *Kickall Complete*\n✅ Removed: *${removed}*${failed ? `\n⚠️ Failed/Skipped: *${failed}*` : ''}${stoppedEarly ? '\n🛑 Stopped early due to WhatsApp rate/restriction limit.' : ''}`);
 }});
 
 cmd({ name: 'mute', category: G, group: true, owner: true, botAdmin: true, desc: 'Only admins can send messages', run: async c => { await c.sock.groupSettingUpdate(c.from, 'announcement'); c.reply('🔇 Group muted.'); } });
 cmd({ name: 'unmute', category: G, group: true, owner: true, botAdmin: true, desc: 'Everyone can send messages', run: async c => { await c.sock.groupSettingUpdate(c.from, 'not_announcement'); c.reply('🔊 Group open.'); } });
 cmd({ name: 'link', category: G, group: true, owner: true, botAdmin: true, desc: 'Group link', run: async c => c.reply('https://chat.whatsapp.com/' + await c.sock.groupInviteCode(c.from)) });
-cmd({ name: 'revoke', category: G, group: true, owner: true, botAdmin: true, desc: 'Reset group link', run: async c => { await c.sock.groupRevokeInvite(c.from); c.reply('♻️ Group link has been reset.'); } });
+cmd({ name: 'revoke', category: G, group: true, owner: true, botAdmin: true, desc: 'Reset group link', run: async c => { await c.sock.groupRevokeInvite(c.from); c.session?.inviteCache?.delete(c.from); c.reply('♻️ Group link has been reset.'); } });
 cmd({ name: 'setname', category: G, group: true, owner: true, botAdmin: true, desc: 'Change group name', run: async c => { if (!c.q) return c.reply('Enter a name.'); await c.sock.groupUpdateSubject(c.from, c.q); } });
 cmd({ name: 'setdesc', category: G, group: true, owner: true, botAdmin: true, desc: 'Group description', run: async c => { if (!c.q) return c.reply('Enter some text.'); await c.sock.groupUpdateDescription(c.from, c.q); } });
 
@@ -346,12 +387,35 @@ cmd({ name: 'automention', alias: ['mention'], category: G, owner: true, desc: '
   );
 }});
 
+async function reportBroadcastResult(c, summary) {
+  if (!c.isGroup) return c.reply(summary);
+  const selfNum = c.num(c.sock.user?.id || c.senderAlt || c.sender);
+  if (selfNum) {
+    await c.sock.sendMessage(selfNum + '@s.whatsapp.net', { text: summary }).catch(() => {});
+  }
+}
+
 cmd({ name: 'rules', alias: ['postrules'], category: G, owner: true, desc: 'Send the Group/Channel illegal-activity rules notice', run: async c => {
   const arg = (c.args[0] || '').toLowerCase();
   if (arg === 'all') {
     if (!c.isOwner) return c.reply('⛔ Only the owner can broadcast to all groups.');
-    const r = await publishRules({ sock: c.sock, rules: c.settings.rules, target: 'all_groups' });
-    return c.reply(`✅ Rules notice sent to *${r.sentCount}* admin groups.`);
+    if ((c.session?.restrictedUntil || 0) > Date.now()) {
+      return c.reply('⏳ WhatsApp account is in a temporary restriction cooldown. Broadcast paused.');
+    }
+    c.session.locks ||= new Set();
+    if (c.session.locks.has('broadcast')) {
+      return c.reply('⏳ A broadcast is already running. Please wait for it to finish.');
+    }
+    c.session.locks.add('broadcast');
+    let r;
+    try {
+      r = await publishRules({ sock: c.sock, session: c.session, rules: c.settings.rules, target: 'all_groups' });
+    } finally {
+      c.session.locks.delete('broadcast');
+    }
+    if (!r.sentCount) return c.reply('ℹ️ No group found where the bot is an admin.');
+    const summary = `✅ Rules notice sent to *${r.sentCount}* admin group(s)${r.aborted ? ' _(stopped early due to WhatsApp safety/restriction check)_' : ''}.`;
+    return reportBroadcastResult(c, summary);
   }
   if (c.isGroup) {
     await c.sock.sendMessage(c.from, { text: c.settings.rules.text });
@@ -369,16 +433,30 @@ cmd({ name: 'setrules', category: G, owner: true, desc: 'Update the Group/Channe
 }});
 
 cmd({ name: 'update', alias: ['notice'], category: G, owner: true, desc: 'Send a violation & rules notice to all admin groups (use .update tag to mention everyone)', run: async c => {
+  if ((c.session?.restrictedUntil || 0) > Date.now()) {
+    return c.reply('⏳ WhatsApp account is in a temporary restriction cooldown. Broadcast paused to protect your account.');
+  }
+  c.session.locks ||= new Set();
+  if (c.session.locks.has('broadcast')) {
+    return c.reply('⏳ A broadcast is already running. Please wait for it to finish.');
+  }
   const escP = c.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let body = c.text.replace(new RegExp('^' + escP + '(?:update|notice)\\s*', 'i'), '').trim();
   const tagAll = /^tag(?:\s|$)/i.test(body);
   if (tagAll) body = body.replace(/^tag\s*/i, '').trim();
-  const r = await publishRules({
-    sock: c.sock, rules: c.settings.rules, target: 'all_groups',
-    updateText: body, includeRule: true, tagAll,
-  });
+  c.session.locks.add('broadcast');
+  let r;
+  try {
+    r = await publishRules({
+      sock: c.sock, session: c.session, rules: c.settings.rules, target: 'all_groups',
+      updateText: body, includeRule: true, tagAll,
+    });
+  } finally {
+    c.session.locks.delete('broadcast');
+  }
   if (!r.sentCount) return c.reply('ℹ️ No group found where the bot is an admin.');
-  await c.reply(`📢 Violation & Rules Notice sent to *${r.sentCount}* admin group(s)${tagAll ? ' (members tagged)' : ''}.`);
+  const summary = `📢 Violation & Rules Notice sent to *${r.sentCount}* admin group(s)${tagAll ? ' (members tagged)' : ''}${r.aborted ? ' _(stopped early due to WhatsApp safety/restriction check)_' : ''}.`;
+  await reportBroadcastResult(c, summary);
 }});
 
 cmd({ name: 'postupdate', alias: ['postchannel'], category: G, owner: true, desc: 'Post an update + rules to a Group or Channel', run: async c => {
@@ -396,13 +474,13 @@ cmd({ name: 'postupdate', alias: ['postchannel'], category: G, owner: true, desc
       ch = body.slice(0, idx).trim();
       updateText = body.slice(idx + 1).trim();
     }
-    const res = await publishRules({ sock: c.sock, rules: c.settings.rules, target: 'channel', channelInput: ch, updateText, includeRule: true });
+    const res = await publishRules({ sock: c.sock, session: c.session, rules: c.settings.rules, target: 'channel', channelInput: ch, updateText, includeRule: true });
     c.settings.rules.channelJid = res.targetJid;
     c.save();
     return c.reply(`✅ Update + Rules posted to the WhatsApp Channel!`);
   }
   if (!c.isGroup) return c.reply(`Provide a Channel link or run this command inside a group.\nExample: ${c.prefix}postchannel https://whatsapp.com/channel/... | Update`);
-  await publishRules({ sock: c.sock, rules: c.settings.rules, target: 'group', currentGroupJid: c.from, updateText: body, includeRule: true });
+  await publishRules({ sock: c.sock, session: c.session, rules: c.settings.rules, target: 'group', currentGroupJid: c.from, updateText: body, includeRule: true });
 }});
 
 cmd({ name: 'group', alias: ['admin', 'mygroups', 'admingroups'], category: G, owner: true, desc: 'Show the names and links of groups where you are an admin', run: async c => {
@@ -416,7 +494,10 @@ cmd({ name: 'group', alias: ['admin', 'mygroups', 'admingroups'], category: G, o
     ...(config.OWNER_NUMBERS || []).map(c.num),
   ].filter(Boolean));
 
+  c.session.inviteCache ||= new Map();
+  const nowMs = Date.now();
   const found = [];
+  let liveFetched = 0;
   for (const [jid, g] of entries) {
     const parts = g.participants || [];
     let role = null;
@@ -432,8 +513,23 @@ cmd({ name: 'group', alias: ['admin', 'mygroups', 'admingroups'], category: G, o
     if (!role) continue;
     let link = null;
     if (botIsAdmin) {
-      const code = g.inviteCode || await c.sock.groupInviteCode(jid).catch(() => null);
-      if (code) link = 'https://chat.whatsapp.com/' + code;
+      let code = g.inviteCode;
+      if (!code) {
+        const cached = c.session.inviteCache.get(jid);
+        if (cached && nowMs - cached.t < 600000) code = cached.code;
+      }
+      if (!code && (c.session.restrictedUntil || 0) <= Date.now()) {
+        if (liveFetched > 0) {
+          await new Promise(r => setTimeout(r, 700 + Math.floor(Math.random() * 600)));
+        }
+        code = await c.sock.groupInviteCode(jid).catch(() => null);
+        liveFetched++;
+      }
+      if (code) {
+        c.session.inviteCache.set(jid, { code, t: Date.now() });
+        while (c.session.inviteCache.size > 500) c.session.inviteCache.delete(c.session.inviteCache.keys().next().value);
+        link = 'https://chat.whatsapp.com/' + code;
+      }
     }
     found.push({
       name: g.subject || jid,

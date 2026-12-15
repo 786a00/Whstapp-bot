@@ -247,7 +247,7 @@ function shell(){
   timers.pill=setInterval(pill,10000);
   render();
 }
-function setPill(s){const p=$('#wpill');if(!p)return;const m={connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting'],replaced:['bad','Conflict'],expired:['bad','Expired'],loggedout:['bad','Logged out']}[s.state]||['bad','Not linked'];p.className='pill '+m[0];const t=p.lastChild?.lastChild;if(t)t.textContent=m[1];else if(p.lastChild)p.lastChild.textContent=m[1];}
+function setPill(s){const p=$('#wpill');if(!p)return;const isCooldown=s.state==='connected'&&(s.restrictedUntil||0)>Date.now();const m=isCooldown?['warn','Cooldown']:({connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting'],replaced:['bad','Conflict'],restricted:['bad','Restricted'],expired:['bad','Expired'],loggedout:['bad','Logged out']}[s.state]||['bad','Not linked']);p.className='pill '+m[0];const t=p.lastChild?.lastChild;if(t)t.textContent=m[1];else if(p.lastChild)p.lastChild.textContent=m[1];}
 const views={home:vHome,products:vProducts,orders:vOrders,commands:vCommands,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans};
 function render(){
   const r=(location.hash.replace('#/','')||'home'),ok=navItems().some(i=>i[0]===r)?r:'home';
@@ -264,10 +264,11 @@ const STEPS=(code)=>`<ul class="steps"><li><i>1</i>Open WhatsApp → Settings �
 function fullNumber(){const raw=val('wph').replace(/\D/g,'');if(!raw)return'';return raw.startsWith(waPrefix)&&raw.length>waPrefix.length+6?raw:waPrefix+raw.replace(/^0+/,'')}
 function drawWA(s){
   const el=$('#wa');if(!el)return;let h='';
-  if(s.state==='connected')h=`<div class="wa-ok"><div class="big">${ic('check',26)}</div><div><b style="font-size:17px">Connected</b><div class="mut">+${esc(s.number)}</div></div><button class="btn danger sm" id="wOff">Disconnect</button></div><p class="hint">Your personal bot is live! Send <code>.menu</code> from any chat to use all commands, or configure everything in <b>Bot App</b>.</p>`;
+  if(s.state==='connected'){const ru=s.restrictedUntil||0,isCd=ru>Date.now(),mins=isCd?Math.max(1,Math.ceil((ru-Date.now())/60000)):0;h=`<div class="wa-ok"><div class="big">${ic('check',26)}</div><div><b style="font-size:17px">Connected</b><div class="mut">+${esc(s.number)}</div></div><button class="btn danger sm" id="wOff">Disconnect</button></div>`+(isCd?`<div class="banner warn" style="margin-top:12px">${ic('alert')}<div><b>WhatsApp Cooldown Active (~${mins}m).</b><br>Broadcasts and automatic notices are paused temporarily to protect your account from further restriction.</div></div>`:'')+`<p class="hint">Your personal bot is live! Send <code>.menu</code> from any chat to use all commands, or configure everything in <b>Bot App</b>.</p>`;}
   else if(s.state==='qr')h=`<div class="qrbox"><img alt="QR code" src="${esc(s.qr)}"></div>${STEPS(false)}<button class="btn sm" id="wCancel" style="margin-top:16px">Cancel</button>`;
   else if(s.state==='pairing'){const c=String(s.code||'');h=`<div class="codebox"><div class="mut" style="font-size:12px;font-weight:700;letter-spacing:.08em">YOUR PAIRING CODE</div><div class="c">${esc(c.slice(0,4)+'-'+c.slice(4))}</div><button class="btn sm" id="wCopy" style="margin-top:10px">${ic('copy',15)} Copy code</button></div>${STEPS(true)}<button class="btn sm" id="wCancel" style="margin-top:16px">Cancel</button>`}
   else if(s.state==='connecting'||s.state==='closed')h=`<div class="wa-ok"><span class="spin"></span><div><b>${s.registered?'Reconnecting automatically…':(s.state==='closed'?'Reconnecting…':'Connecting…')}</b><div class="mut" style="font-size:13px">${s.error?esc(s.error):'Waiting for network — device stays paired automatically.'}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap">${s.registered?'<button class="btn pri sm" id="wRetry">Retry Now</button><button class="btn danger sm" id="wOff">Unlink Device</button>':'<button class="btn sm" id="wCancel">Cancel</button>'}</div></div>`;
+  else if(s.state==='restricted')h=`<div class="banner bad">${ic('alert')}<div><b>WhatsApp Restricted / Device Blocked (403).</b><br>${esc(s.error||'Wait until WhatsApp lifts the temporary restriction on your phone, then click Reconnect.')}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="wRetry">Reconnect</button><button class="btn danger" id="wOff">Unlink Device</button></div>`;
   else if(s.state==='replaced'||(s.registered&&s.state==='none'))h=`<div class="banner warn">${ic('alert')}<div><b>Connection paused.</b><br>${esc(s.error||'Device is still paired — click Reconnect to bring it online.')}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="wRetry">Reconnect</button><button class="btn danger" id="wOff">Unlink Device</button></div>`;
   else h=`<div class="seg"><button data-m="qr" class="${waMode==='qr'?'on':''}">${ic('qr',16)} QR Code</button><button data-m="code" class="${waMode==='code'?'on':''}">${ic('phone',16)} Pairing Code</button></div>`+
     (waMode==='code'?`<div class="chips">${COUNTRIES.map(c=>`<button class="chip ${c[0]===waPrefix?'on':''}" data-p="${c[0]}">${c[1]}</button>`).join('')}</div><div class="phone"><span>+${waPrefix}</span><input id="wph" inputmode="numeric" placeholder="3001234567" autocomplete="tel-national"></div>`:'')+
@@ -283,14 +284,14 @@ function drawWA(s){
 }
 function initWA(){
   clearInterval(timers.wa);timers.wa=null;waKey='';
-  waTick=async()=>{if(!$('#wa')){clearInterval(timers.wa);timers.wa=null;return}let s;try{s=await api('/wa/status')}catch{return}setPill(s);const k=JSON.stringify([s.state,s.qr,s.code,s.number,s.error,s.registered]);if(k!==waKey){waKey=k;drawWA(s)}};
+  waTick=async()=>{if(!$('#wa')){clearInterval(timers.wa);timers.wa=null;return}let s;try{s=await api('/wa/status')}catch{return}setPill(s);const k=JSON.stringify([s.state,s.qr,s.code,s.number,s.error,s.registered,s.restrictedUntil||0]);if(k!==waKey){waKey=k;drawWA(s)}};
   waTick();timers.wa=setInterval(waTick,2500);
 }
 
 /* ---------- shared UI helpers ---------- */
 const STATUS={delivered:['ok','Delivered'],review:['warn','Needs approval'],paid:['warn','Paid · no stock'],pending:['','Awaiting payment'],failed:['bad','Failed'],rejected:['bad','Rejected']};
 const stat=(icon,tone,v,l)=>`<div class="stat"><div class="si ${tone}">${ic(icon,20)}</div><div><div class="sv">${v}</div><div class="sl">${l}</div></div></div>`;
-const ACT_TONE={signup:['ok','Signup'],login:['','Login'],wa_connect:['ok','WA Connected'],wa_disconnect:['bad','WA Unlinked'],command:['blue','Command'],guard:['warn','Auto-Guard'],order:['ok','Order'],admin_action:['','Admin'],system:['warn','Server']};
+const ACT_TONE={signup:['ok','Signup'],login:['','Login'],wa_connect:['ok','WA Connected'],wa_disconnect:['bad','WA Unlinked'],wa_restrict:['warn','WA Restricted'],command:['blue','Command'],guard:['warn','Auto-Guard'],order:['ok','Order'],admin_action:['','Admin'],system:['warn','Server']};
 function activityRow(x,showAccount=false){
   const t=ACT_TONE[x.type]||['',x.type];
   const acc=showAccount&&x.username?`<span class="badge">@${esc(x.username)}</span> `:'';
