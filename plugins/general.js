@@ -6,6 +6,7 @@ const fmt = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 86
 
 const CAT_META = [
   { key: 'store', icon: '🛒', label: 'Store & Orders' },
+  { key: 'learn', icon: '📚', label: 'Learning Center' },
   { key: 'group', icon: '🛡️', label: 'Group Admin & Guard' },
   { key: 'shop', icon: '🔧', label: 'Repair Shop' },
   { key: 'tools', icon: '🧰', label: 'Tools & Media' },
@@ -19,7 +20,7 @@ function visibleCategories(c) {
   for (const x of registry) {
     if (disabled.has(x.name)) continue;
     if ((x.owner || x.admin) && !c.isOwner) continue;
-    if (!c.isOwner && x.category !== 'store') continue;
+    if (!c.isOwner && !['store', 'learn'].includes(x.category)) continue;
     (byCat[x.category] ||= []).push(x);
   }
   const ordered = [];
@@ -95,9 +96,12 @@ cmd({ name: 'menu', alias: ['help', 'commands'], desc: 'App-style command menu',
   const arg = (c.args[0] || '').toLowerCase();
 
   if (!c.isOwner) {
-    if (!cats.length) return c.reply('ℹ️ No customer store commands are currently enabled.');
-    const rows = cats[0].cmds.map(x => `  ▸ *${c.prefix}${x.name}*${x.desc ? `\n     _${x.desc}_` : ''}`).join('\n');
-    return c.reply(`🛒 *${brandName(c)} · Store & Orders*\n━━━━━━━━━━━━━━━━━━\n${rows}`);
+    if (!cats.length) return c.reply('ℹ️ No customer commands are currently enabled.');
+    const sections = cats.map(cat =>
+      `${cat.icon} *${cat.label}*\n` +
+      cat.cmds.map(x => `  ▸ *${c.prefix}${x.name}*${x.desc ? `\n     _${x.desc}_` : ''}`).join('\n')
+    ).join('\n\n');
+    return c.reply(`⚡ *${brandName(c)} · Menu*\n━━━━━━━━━━━━━━━━━━\n${sections}`);
   }
 
   if (arg === 'all' || arg === '0' || (!arg && c.settings.menuStyle === 'full')) {
