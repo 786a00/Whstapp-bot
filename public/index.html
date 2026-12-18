@@ -1406,7 +1406,7 @@ async function vCommands(){
 
 /* ---------- Learning Hub (.learn Models & Methods) ---------- */
 const BRAND_PRESETS=['Infinix','Tecno','Itel','Samsung','Motorola','Vivo','Oppo','Xiaomi / Mi','Realme','Huawei','OnePlus','Nokia'];
-let lTab='single',lSub='boxes',lBrandFilter='all',lSearch='',lEditId=null;
+let lTab='single',lSub='boxes',lBrandFilter='all',lSearch='',lEditId=null,lPane='models';
 let lBoxes=[{title:'',code:'',brand:'',cpu:'',repair_mode:'',tool_support:'',body:''},{title:'',code:'',brand:'',cpu:'',repair_mode:'',tool_support:'',body:''}];
 
 function parseLearnBulkText(raw,defBrand){
@@ -1433,6 +1433,8 @@ async function vLearn(){
   const res=await api('/learn');
   const items=res.items||[];
   const brands=res.brands||[];
+  const tools=res.tools||[];
+  const toolSupport=res.toolSupport||[];
   const isSup=me.role==='super';
 
   const drawCards=()=>{
@@ -1456,6 +1458,7 @@ async function vLearn(){
         <div class="mut" style="font-size:12.8px;white-space:pre-line;line-height:1.45;background:var(--sf2);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:12px">${esc(prev)}</div>
         <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:auto">
           <button class="btn sm" data-lcp="${g.id}">${ic('copy',14)} Copy</button>
+          <button class="btn sm" data-tmatrix="${g.id}">Tool support${toolSupport.some(s=>s.guide_id===g.id)?` (${toolSupport.filter(s=>s.guide_id===g.id).length})`:''}</button>
           ${g.editable?`<button class="btn pri sm" data-led="${g.id}">Edit</button><button class="btn danger sm" data-ldel="${g.id}" aria-label="Delete">${ic('trash',14)}</button>`:'<span class="badge">Shared</span>'}
         </div>
       </div>`;
@@ -1465,6 +1468,7 @@ async function vLearn(){
       const g=items.find(x=>x.id===+b.dataset.lcp);
       if(g)copyText(`${g.title}${g.code?' ('+g.code+')':''}\n\n${g.cpu?'CPU: '+g.cpu+'\n':''}${g.repair_mode?'Mode: '+g.repair_mode+'\n':''}${g.tool_support?'Tool Support: '+g.tool_support+'\n':''}${g.body?'\n'+g.body:''}`);
     });
+    $$('[data-tmatrix]').forEach(b=>b.onclick=()=>openToolSupport(+b.dataset.tmatrix));
     $$('[data-led]').forEach(b=>b.onclick=()=>{
       const g=items.find(x=>x.id===+b.dataset.led);
       if(!g)return;
@@ -1489,6 +1493,70 @@ async function vLearn(){
         vLearn();
       }
     }));
+  };
+
+  const drawTools=()=>{
+    const list=$('#toolRows');
+    if(!list)return;
+    list.innerHTML=tools.length?`<div class="pgrid">${tools.map(t=>`<div class="card"><div class="ch"><div><h2>${esc(t.name)}</h2><p class="sub">${t.is_global?'<span class="badge ok">Global</span>':'<span class="badge">Private</span>'}</p></div>${t.editable?`<button class="btn danger sm" data-tdelete="${t.id}">Delete</button>`:'<span class="badge">Shared</span>'}</div></div>`).join('')}</div>`:`<div class="mut">No tools added yet. Add the tools you use below.</div>`;
+    $$('[data-tdelete]').forEach(b=>b.onclick=()=>run(async()=>{
+      if(!await confirmBox('Delete this tool and its saved model support entries?','Delete',true))return;
+      await api('/learn/tools/'+b.dataset.tdelete,'DELETE');
+      toast('Tool deleted');
+      vLearn();
+    }));
+    const add=$('#toolAdd');
+    if(add)add.onclick=()=>run(async()=>{
+      const name=val('toolName').trim();
+      if(!name)throw new Error('Enter a tool name');
+      await api('/learn/tools','POST',{name,isGlobal:$('#toolGlobal')?.checked||false});
+      toast('Tool added');
+      vLearn();
+    });
+  };
+
+  const openToolSupport=id=>{
+    const guide=items.find(x=>x.id===id);
+    if(!guide)return;
+    if(!tools.length){
+      toast('Add your tools in the Tools tab first','err');
+      lPane='tools';vLearn();return;
+    }
+    const rowFor=tool=>{
+      const matches=toolSupport.filter(s=>s.guide_id===id&&s.tool_id===tool.id);
+      return matches.find(s=>s.admin_id===me.id)||matches.find(s=>s.is_global)||matches[0]||{};
+    };
+    const cap=(tool,support,key,label)=>`<label class="field" style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" data-ts="${tool.id}" data-cap="${key}" ${support[key]?'checked':''}><span>${label}</span></label>`;
+    const toolModal=modal({
+      title:`Tool support · ${guide.brand?guide.brand+' ':''}${guide.title}`,
+      html:`<p class="mut" style="font-size:12px;margin:0 0 12px">Record capabilities you have personally verified for this exact model/variant. Add a hosted file or reference link if available.</p>
+        ${tools.map(tool=>{
+          const support=rowFor(tool);
+          return `<div class="card" style="padding:12px;margin:0 0 10px"><div class="ch"><b>${esc(tool.name)}</b><label class="field" style="display:flex;align-items:center;gap:7px;margin:0"><input type="checkbox" data-ts="${tool.id}" data-cap="verified" ${support.verified?'checked':''}><span>Verified</span></label></div>
+            <div class="grid3" style="gap:8px;margin:10px 0">${cap(tool,support,'imei','IMEI')}${cap(tool,support,'network','Network')}${cap(tool,support,'demo','Demo')}${cap(tool,support,'frp','FRP')}${cap(tool,support,'baseband','Baseband')}</div>
+            <label class="field"><span>Notes</span><input data-ts="${tool.id}" data-field="notes" maxlength="1000" value="${esc(support.notes||'')}" placeholder="Optional notes"></label>
+            <label class="field" style="margin-bottom:0"><span>File / reference link</span><input data-ts="${tool.id}" data-field="fileUrl" maxlength="500" value="${esc(support.file_url||'')}" placeholder="https://..."></label>
+          </div>`;
+        }).join('')}
+        ${isSup?`<label class="field" style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="supportGlobal"><span>Share this support matrix globally</span></label>`:''}`,
+      actions:[
+        {label:'Cancel'},
+        {label:'Save support',cls:'pri',fn:async()=>{
+          const modalEl=toolModal.el;
+          await Promise.all(tools.map(async tool=>{
+            const row=rowFor(tool);
+            const readCap=key=>!!$(`[data-ts="${tool.id}"][data-cap="${key}"]`,modalEl)?.checked;
+            const readField=key=>$(`[data-ts="${tool.id}"][data-field="${key}"]`,modalEl)?.value||'';
+            const support={verified:readCap('verified'),imei:readCap('imei'),network:readCap('network'),demo:readCap('demo'),frp:readCap('frp'),baseband:readCap('baseband'),notes:readField('notes'),fileUrl:readField('fileUrl'),isGlobal:$('#supportGlobal',modalEl)?.checked||false};
+            const hasData=support.verified||support.imei||support.network||support.demo||support.frp||support.baseband||support.notes||support.fileUrl;
+            if(hasData)await api(`/learn/${id}/tool-support`,'POST',{toolId:tool.id,...support});
+            else if(row.id&&row.admin_id===me.id)await api(`/learn/${id}/tool-support/${tool.id}`,'DELETE');
+          }));
+          toast('Tool support saved');
+          vLearn();
+        }},
+      ],
+    });
   };
 
   const drawBoxes=()=>{
@@ -1595,7 +1663,9 @@ async function vLearn(){
     }
   };
 
-  main(`<div class="pagehead"><div><h1>Learning Hub (<code>.learn</code>)</h1><span class="pagehead-sub">Add brands, models, short codes & methods — students browse <code>.learn</code> by brand or search directly.</span></div><span class="badge ok">${items.length} saved</span></div>${subBanner()}
+  main(`<div class="pagehead"><div><h1>Learning Hub (<code>.learn</code>)</h1><span class="pagehead-sub">Manage searchable models and per-model tool support records.</span></div><span class="badge ok">${items.length} models · ${tools.length} tools</span></div>${subBanner()}
+  <div class="seg" style="margin-bottom:14px"><button type="button" class="${lPane==='models'?'on':''}" id="lpModels">Models</button><button type="button" class="${lPane==='tools'?'on':''}" id="lpTools">Tools</button></div>
+  <div id="learnModelsPane" style="display:${lPane==='models'?'block':'none'}">
   <div class="card"><div class="ch"><div><h2>${lEditId?'Edit Model Guide':'Add Model & Method Guide'}</h2><p class="sub">Enter a Model Title (and optional Short Code / Brand), then write the full instructions underneath.</p></div></div><div id="lform"></div></div>
   <div class="card"><div class="ch"><div><h2>Saved Models Library (${items.length})</h2><p class="sub">${brands.length?brands.map(b=>`${esc(b.brand)} (${b.count})`).join(' · '):'No brands yet'}</p></div></div>
     <div class="searchwrap">${ic('search',16)}<input class="inp" id="ls" placeholder="Find by model name, Oppo CPH / model code, CPU/chipset (e.g. MT6762)…" value="${esc(lSearch)}"></div>
@@ -1604,9 +1674,23 @@ async function vLearn(){
       ${brands.map(b=>`<button type="button" class="chip ${lBrandFilter.toLowerCase()===b.brand.toLowerCase()?'on':''}" data-lbf="${esc(b.brand)}">${esc(b.brand)} (${b.count})</button>`).join('')}
     </div>
   </div>
-  <div id="lcards"></div>`);
+  <div id="lcards"></div>
+  </div>
+  <div id="learnToolsPane" style="display:${lPane==='tools'?'block':'none'}">
+    <div class="card"><div class="ch"><div><h2>Tool Catalog</h2><p class="sub">Add tools here, then select per-model support from the Models tab.</p></div></div>
+      <div id="toolRows"></div>
+    </div>
+    <div class="card"><div class="ch"><div><h2>Add Tool</h2><p class="sub">Tool names are managed separately from model records.</p></div></div>
+      <div class="grid2"><label class="field"><span>Tool name</span><input id="toolName" maxlength="80" placeholder="e.g. UMT Pro, Hydra, Z3X"></label>${isSup?`<label class="field" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="toolGlobal"><span>Share this tool globally</span></label>`:''}</div>
+      <button class="btn pri" id="toolAdd">${ic('plus',16)} Add Tool</button>
+    </div>
+    <div class="card"><p class="sub">Per-model capabilities: IMEI · Network · Demo · FRP · Baseband. These are tracking checkboxes only; the verified flag and reference/file URL are recorded separately.</p></div>
+  </div>`);
 
   drawForm();
+  drawTools();
+  $('#lpModels').onclick=()=>{lPane='models';$('#learnModelsPane').style.display='block';$('#learnToolsPane').style.display='none';$('#lpModels').classList.add('on');$('#lpTools').classList.remove('on')};
+  $('#lpTools').onclick=()=>{lPane='tools';$('#learnModelsPane').style.display='none';$('#learnToolsPane').style.display='block';$('#lpTools').classList.add('on');$('#lpModels').classList.remove('on')};
   $$('[data-lbf]').forEach(b=>b.onclick=()=>{lBrandFilter=b.dataset.lbf;$$('[data-lbf]').forEach(x=>x.classList.toggle('on',x===b));drawCards()});
   $('#ls').oninput=e=>{lSearch=e.target.value;drawCards()};
   drawCards();
