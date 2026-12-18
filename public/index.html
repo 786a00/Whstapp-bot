@@ -1407,7 +1407,7 @@ async function vCommands(){
 /* ---------- Learning Hub (.learn Models & Methods) ---------- */
 const BRAND_PRESETS=['Infinix','Tecno','Itel','Samsung','Motorola','Vivo','Oppo','Xiaomi / Mi','Realme','Huawei','OnePlus','Nokia'];
 let lTab='single',lSub='boxes',lBrandFilter='all',lSearch='',lEditId=null;
-let lBoxes=[{title:'',code:'',brand:'',body:''},{title:'',code:'',brand:'',body:''}];
+let lBoxes=[{title:'',code:'',brand:'',cpu:'',repair_mode:'',tool_support:'',body:''},{title:'',code:'',brand:'',cpu:'',repair_mode:'',tool_support:'',body:''}];
 
 function parseLearnBulkText(raw,defBrand){
   const txt=String(raw||'').trim();
@@ -1441,7 +1441,7 @@ async function vLearn(){
       const xb=String(x.brand||'').trim()||'Other';
       if(lBrandFilter!=='all'&&xb.toLowerCase()!==lBrandFilter.toLowerCase())return false;
       if(!q)return true;
-      return `${x.brand} ${x.title} ${x.code} ${x.cpu} ${x.body}`.toLowerCase().includes(q);
+      return `${x.brand} ${x.title} ${x.code} ${x.cpu} ${x.repair_mode||''} ${x.tool_support||''} ${x.body}`.toLowerCase().includes(q);
     });
     $('#lcards').innerHTML=list.length?`<div class="pgrid">${list.map(g=>{
       const prev=g.body.length>150?g.body.slice(0,150)+'…':g.body;
@@ -1449,7 +1449,7 @@ async function vLearn(){
         <div class="ch" style="margin-bottom:8px">
           <div>
             <h2 style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${esc(g.title)} ${g.code?`<code>${esc(g.code)}</code>`:''}</h2>
-            <p class="sub">${g.brand?`<span class="badge blue">${esc(g.brand)}</span> `:'<span class="badge">Other</span> '}${g.cpu?`<span class="badge">${esc(g.cpu)}</span> `:''}${g.is_global?'<span class="badge ok">Global</span>':''}</p>
+            <p class="sub">${g.brand?`<span class="badge blue">${esc(g.brand)}</span> `:'<span class="badge">Other</span> '}${g.cpu?`<span class="badge">${esc(g.cpu)}</span> `:''}${g.repair_mode?`<span class="badge">${esc(g.repair_mode)}</span> `:''}${g.is_global?'<span class="badge ok">Global</span>':''}</p>
           </div>
         </div>
         <div class="mut" style="font-size:12.8px;white-space:pre-line;line-height:1.45;background:var(--sf2);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:12px">${esc(prev)}</div>
@@ -1462,7 +1462,7 @@ async function vLearn(){
 
     $$('[data-lcp]').forEach(b=>b.onclick=()=>{
       const g=items.find(x=>x.id===+b.dataset.lcp);
-      if(g)copyText(`${g.title}${g.code?' ('+g.code+')':''}\n\n${g.body}`);
+      if(g)copyText(`${g.title}${g.code?' ('+g.code+')':''}\n\n${g.cpu?'CPU: '+g.cpu+'\n':''}${g.repair_mode?'Mode: '+g.repair_mode+'\n':''}${g.tool_support?'Tool Support: '+g.tool_support+'\n':''}\n${g.body}`);
     });
     $$('[data-led]').forEach(b=>b.onclick=()=>{
       const g=items.find(x=>x.id===+b.dataset.led);
@@ -1473,6 +1473,8 @@ async function vLearn(){
       $('#lti').value=g.title||'';
       $('#lcd').value=g.code||'';
       $('#lcp').value=g.cpu||'';
+      $('#lrm').value=g.repair_mode||'';
+      $('#lts').value=g.tool_support||'';
       $('#lbd').value=g.body||'';
       if($('#lgl'))$('#lgl').checked=!!g.is_global;
       window.scrollTo({top:0,behavior:'smooth'});
@@ -1500,6 +1502,11 @@ async function vLearn(){
           <label class="field"><span>Short Code</span><input data-bxf="code" data-bxi="${idx}" value="${esc(bx.code)}" placeholder="e.g. X655"></label>
           <label class="field"><span>Brand (optional)</span><input data-bxf="brand" data-bxi="${idx}" value="${esc(bx.brand)}" placeholder="Blank = Default Brand"></label>
         </div>
+        <div class="grid3">
+          <label class="field"><span>CPU / Chipset</span><input data-bxf="cpu" data-bxi="${idx}" value="${esc(bx.cpu||'')}" placeholder="CPU or 32/64-bit"></label>
+          <label class="field"><span>Repair Mode</span><input data-bxf="repair_mode" data-bxi="${idx}" value="${esc(bx.repair_mode||'')}" placeholder="Fastboot / EDL / BROM"></label>
+          <label class="field"><span>Tool Support</span><input data-bxf="tool_support" data-bxi="${idx}" value="${esc(bx.tool_support||'')}" placeholder="UMT Pro: Yes | CM2: No"></label>
+        </div>
         <label class="field" style="margin-bottom:0"><span>Method / Guide *</span><textarea data-bxf="body" data-bxi="${idx}" rows="3" placeholder="Write mode & full steps for this model…">${esc(bx.body)}</textarea></label>
       </div>`).join('');
     $$('[data-bxf]').forEach(el=>{
@@ -1522,6 +1529,10 @@ async function vLearn(){
         <div class="grid2">
           <label class="field"><span>Short Code (optional)</span><input id="lcd" maxlength="40" placeholder="e.g. X655, A145F"></label>
           <label class="field"><span>CPU / Chipset (optional)</span><input id="lcp" maxlength="60" placeholder="e.g. MediaTek / Unisoc / Qualcomm"></label>
+        </div>
+        <div class="grid2">
+          <label class="field"><span>Repair Mode</span><input id="lrm" maxlength="120" placeholder="Fastboot / EDL / BROM / Preloader / Test Point"></label>
+          <label class="field"><span>Tool Support Matrix</span><input id="lts" maxlength="1000" placeholder="UMT Pro: Yes | CM2: No | Hydra: Verify"></label>
         </div>
         <label class="field"><span>Method / Steps / Mode Details *</span><textarea id="lbd" rows="6" placeholder="Write the boot mode, required driver/cable, and full step-by-step instructions here…"></textarea></label>
         ${isSup?`<div class="setting-row"><div class="l"><b>Share globally with all users & resellers</b><span>Makes this model guide available in .learn across every bot on the platform.</span></div><label class="sw"><input type="checkbox" id="lgl"><span></span></label></div>`:''}
@@ -1555,7 +1566,7 @@ async function vLearn(){
       $$('[data-lpb]').forEach(b=>b.onclick=()=>{$('#lbr').value=b.dataset.lpb;$$('[data-lpb]').forEach(x=>x.classList.toggle('on',x===b))});
       if($('#lcancel'))$('#lcancel').onclick=()=>{lEditId=null;drawForm()};
       $('#lsave').onclick=()=>run(async()=>{
-        const payload={brand:val('lbr'),title:val('lti'),code:val('lcd'),cpu:val('lcp'),body:val('lbd'),isGlobal:$('#lgl')?.checked||false};
+        const payload={brand:val('lbr'),title:val('lti'),code:val('lcd'),cpu:val('lcp'),repairMode:val('lrm'),toolSupport:val('lts'),body:val('lbd'),isGlobal:$('#lgl')?.checked||false};
         if(lEditId)await api('/learn/'+lEditId,'PUT',payload);
         else await api('/learn','POST',payload);
         toast(lEditId?'Model guide updated':'Model guide saved!');
@@ -1568,7 +1579,7 @@ async function vLearn(){
       $$('[data-ldpb]').forEach(b=>b.onclick=()=>{$('#ldbr').value=b.dataset.ldpb;$$('[data-ldpb]').forEach(x=>x.classList.toggle('on',x===b))});
       if(lSub==='boxes'){
         drawBoxes();
-        $('#laddbx').onclick=()=>{lBoxes.push({title:'',code:'',brand:'',body:''});drawBoxes()};
+        $('#laddbx').onclick=()=>{lBoxes.push({title:'',code:'',brand:'',cpu:'',repair_mode:'',tool_support:'',body:''});drawBoxes()};
       }else{
         $('#lpst').oninput=()=>{const parsed=parseLearnBulkText(val('lpst'),val('ldbr'));$('#lpstCnt').textContent=parsed.length+' valid model'+(parsed.length===1?'':'s')+' detected'};
       }
@@ -1577,7 +1588,7 @@ async function vLearn(){
         const items=lSub==='boxes'?lBoxes:parseLearnBulkText(val('lpst'),defBrand);
         const r=await api('/learn/bulk','POST',{items,defaultBrand:defBrand,isGlobal:$('#lmgl')?.checked||false});
         toast(`Saved ${r.saved} model(s)! (${r.inserted} new, ${r.updated} updated)`);
-        if(lSub==='boxes')lBoxes=[{title:'',code:'',brand:'',body:''},{title:'',code:'',brand:'',body:''}];
+        if(lSub==='boxes')lBoxes=[{title:'',code:'',brand:'',cpu:'',repair_mode:'',tool_support:'',body:''},{title:'',code:'',brand:'',cpu:'',repair_mode:'',tool_support:'',body:''}];
         vLearn();
       });
     }

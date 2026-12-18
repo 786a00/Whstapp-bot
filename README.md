@@ -33,3 +33,4 @@ Select **Node 22+** (recommended for zero-compile built-in `node:sqlite`, zero n
 
 ## International Mobile Catalog
 The app automatically seeds a global 2023+ catalog for major international smartphone brands when the server starts. The entries appear in **Learning Hub** for every user and reseller, while detailed repair/software method guides remain optional and can be added separately.
+Each catalog/model guide can store CPU/chipset, 32-bit or 64-bit information, repair mode (Fastboot, EDL, BROM, Preloader, Test Point, or Download/Recovery), and a tool support matrix for UMT Pro, CM2, Hydra, SP Flash Tool, EFT, and Miracle. Generic seeded records clearly mark exact support as requiring verification.

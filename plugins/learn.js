@@ -8,6 +8,8 @@ function formatGuide(g) {
     g.code ? `🔢 Code: \`${g.code}\`` : '',
     g.brand ? `🏷️ Brand: *${g.brand}*` : '',
     g.cpu ? `⚙️ CPU: *${g.cpu}*` : '',
+    g.repair_mode ? `🔧 Mode: *${g.repair_mode}*` : '',
+    g.tool_support ? `🧰 Tools: ${g.tool_support}` : '',
   ].filter(Boolean).join('  •  ');
   return (
     `📱 *${g.title}*\n` +
