@@ -30,3 +30,6 @@ Select **Node 22+** (recommended for zero-compile built-in `node:sqlite`, zero n
 
 ## Commands & Guard
 `.menu` · `.store` · `.buy` · `.verify` · `.kick` · `.kickall` · `.group` · `.admin` · `.update` · `.guard` · `.badword` · `.rules`
+
+## International Mobile Catalog
+The app automatically seeds a global 2023+ catalog for major international smartphone brands when the server starts. The entries appear in **Learning Hub** for every user and reseller, while detailed repair/software method guides remain optional and can be added separately.

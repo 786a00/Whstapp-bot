@@ -7,6 +7,7 @@ const web = require('./lib/web');
 const { loadPlugins } = require('./lib/commands');
 
 D.ensureSuper();
+D.seedInternationalMobileCatalog();
 console.log(`${config.BOT_NAME}: ${loadPlugins()} commands loaded`);
 console.log(`Storage: ${config.DATA_DIR} (${config.DATA_DIR_PERSISTENT ? 'persistent' : 'local folder'})`);
 const app = express();
