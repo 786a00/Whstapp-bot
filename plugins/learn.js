@@ -15,7 +15,7 @@ function formatGuide(g) {
     `📱 *${g.title}*\n` +
     (meta ? `${meta}\n` : '') +
     `━━━━━━━━━━━━━━━━━━\n\n` +
-    `${g.body}`
+    (g.body || '_No method/notes added yet._')
   );
 }
 
@@ -39,7 +39,8 @@ async function showBrands(c) {
     `${lines}\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
     `👉 Reply with a *Brand number (1-${shown.length})* or *Brand name* to view its models.\n` +
-    `🔍 Or type any *Model / Short Code* directly to find a guide.`
+    `🔍 Search any *model name, model code, CPU/chipset* with *${c.prefix}find <query>*.\n` +
+    `➕ Add a model from bot: *${c.prefix}addmodel Brand | Model | Code | CPU*`
   );
 }
 
@@ -60,16 +61,16 @@ async function showBrandModels(c, brandName) {
     `${lines}` +
     (list.length > shown.length ? `\n\n_Showing first ${shown.length} — type a model name or code to narrow results._` : '') +
     `\n━━━━━━━━━━━━━━━━━━\n` +
-    `👉 Reply with a *Model number (1-${shown.length})* to open the guide, or *0* for Brands.`
+    `👉 Reply with a *Model number (1-${shown.length})* to open the record, or *0* for Brands.`
   );
 }
 
 cmd({
   name: 'learn',
-  alias: ['guide', 'model', 'models'],
+  alias: ['guide', 'model', 'models', 'find'],
   category: L,
   noCooldown: true,
-  desc: 'Browse Brands, Models & Software Guides',
+  desc: 'Find models by name, code, CPU/chipset; browse guides',
   run: async c => {
     const raw = String(c.rawBody || '').trim();
 
@@ -118,7 +119,7 @@ cmd({
       return showBrandModels(c, brandHit.brand);
     }
 
-    // Direct model title or short-code search
+    // Search model name, code, brand, CPU/chipset, or recorded support metadata.
     const matches = D.searchLearn(c.admin.id, raw);
     if (!matches.length) {
       c.markLearnOpen({ awaitingQuery: true });
@@ -143,6 +144,33 @@ cmd({
       `${lines}\n` +
       `━━━━━━━━━━━━━━━━━━\n` +
       `Reply with *1-${top.length}* to open the full guide, or *0* for Brands.`
+    );
+  },
+});
+
+cmd({
+  name: 'addmodel',
+  alias: ['newmodel'],
+  category: L,
+  owner: true,
+  desc: 'Add searchable model: Brand | Model | Code | CPU/Chipset',
+  run: c => {
+    const parts = String(c.rawBody || '').split('|').map(s => s.trim());
+    const [brand, title, code = '', cpu = '', ...notes] = parts;
+    if (!brand || !title) {
+      return c.reply(
+        `Usage: *${c.prefix}addmodel Brand | Model Name | Model Code | CPU/Chipset*\n` +
+        `Example: *${c.prefix}addmodel Infinix | Hot 9 | X680 | MediaTek MT6762*\n` +
+        `Method/notes are optional; add them later from the panel or with ${c.prefix}addlearn.`
+      );
+    }
+    const body = notes.join(' | ');
+    const r = D.upsertLearn({ admin_id: c.admin.id, brand, title, code, cpu, body, is_global: 0 });
+    return c.reply(
+      `${r.updated ? '♻️ Updated' : '✅ Added'} searchable model *${r.row.title}*` +
+      (r.row.code ? ` · Code: \`${r.row.code}\`` : '') +
+      (r.row.cpu ? ` · CPU: *${r.row.cpu}*` : '') +
+      `.\nFind by name, code, or CPU with *${c.prefix}find <query>*.`
     );
   },
 });
