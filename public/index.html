@@ -385,8 +385,38 @@ main{max-width:1200px;margin:0 auto;padding:18px 16px calc(92px + env(safe-area-
 .row .l{min-width:0;flex:1 1 220px}.row .l b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .row .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 
-.pgrid{display:grid;gap:14px}@media(min-width:740px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media(min-width:740px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
+@media(min-width:1320px){#lcards .pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .pgrid .card{margin:0;display:flex;flex-direction:column}
+.pgrid>.card{min-width:0}
+.learn-page,.learn-page *{min-width:0}
+.learn-page .pagehead{align-items:flex-start}
+.learn-page .pagehead>div{flex:1 1 240px;min-width:0}
+.learn-page .pagehead .badge{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.learn-page .learn-list-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.learn-page .learn-meta{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px}
+.learn-page .learn-meta .badge{white-space:normal;overflow-wrap:anywhere;max-width:100%;line-height:1.35}
+.learn-page .learn-summary{overflow-wrap:anywhere;word-break:normal}
+.learn-page .learn-filters{flex-wrap:wrap}
+.learn-page .learn-form-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 14px}
+.support-cap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;margin:10px 0}
+.support-cap-grid .field{min-height:38px}
+.support-cap-grid input{width:18px;height:18px;flex:none}
+.tool-support-modal{display:flex;flex-direction:column;overflow:hidden}
+.tool-support-modal .mh,.tool-support-modal .mf{flex:none}
+.tool-support-modal .mb{overflow:auto;min-height:0;overscroll-behavior:contain}
+@media(min-width:760px){.learn-page .learn-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:560px){.support-cap-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:639px){
+  .learn-page .card{padding:16px}
+  .learn-page .chips.learn-filters{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding-bottom:4px}
+  .learn-page .chips.learn-filters::-webkit-scrollbar{display:none}
+  .learn-page .learn-filters .chip{flex:none}
+  .learn-page .pagehead h1{font-size:21px}
+  .learn-page .learn-list-tools{align-items:stretch}
+}
+@media(max-width:639px){.tool-support-modal{max-height:94dvh}.tool-support-modal .mf{padding-bottom:calc(12px + env(safe-area-inset-bottom))}}
 .acc-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px 12px;border-radius:var(--inp-r);background:var(--sf2);border:1px solid var(--bd);margin:10px 0 4px}
 .acc-m{min-width:0}.acc-m span{display:block;font-size:11px;color:var(--mut);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .acc-m b{display:block;font-size:12.5px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1081,6 +1111,7 @@ async function vHome(){
   <div class="dash2">
     <div class="card"><div class="ch"><div><h2>${me.role==='super'?'Recent Platform Activity':'My Bot Activity'}</h2><p class="sub">Latest real-time events</p></div><a class="btn sm" href="#/history">View all</a></div><div class="list">${(hist.items||[]).slice(0,6).map(x=>activityRow(x,me.role==='super')).join('')||empty('clock','No activity yet','WhatsApp connects, commands, guard deletes & signups appear here.')}</div></div>
     <div class="card"><div class="ch"><div><h2>Recent Orders</h2><p class="sub">Latest tool store purchases</p></div><a class="btn sm" href="#/orders">View all</a></div><div class="list">${orders.slice(0,5).map(o=>orderRow(o,false)).join('')||empty('receipt','No orders yet','Orders appear here when customers buy on WhatsApp.')}</div></div>
+  </div>
   </div>`);
   $('#hp').onclick=openProfileModal;
   $$('[data-c]').forEach(b=>b.onclick=()=>copyText(b.dataset.c));
@@ -1407,6 +1438,8 @@ async function vCommands(){
 /* ---------- Learning Hub (.learn Models & Methods) ---------- */
 const BRAND_PRESETS=['Infinix','Tecno','Itel','Samsung','Motorola','Vivo','Oppo','Xiaomi / Mi','Realme','Huawei','OnePlus','Nokia'];
 let lTab='single',lSub='boxes',lBrandFilter='all',lSearch='',lEditId=null,lPane='models';
+const learnPageSize=()=>matchMedia('(max-width:639px)').matches?10:24;
+let lVisibleCount=learnPageSize();
 let lBoxes=[{title:'',code:'',brand:'',cpu:'',repair_mode:'',tool_support:'',body:''},{title:'',code:'',brand:'',cpu:'',repair_mode:'',tool_support:'',body:''}];
 
 function parseLearnBulkText(raw,defBrand){
@@ -1445,24 +1478,28 @@ async function vLearn(){
       if(!q)return true;
       return `${x.brand} ${x.title} ${x.code} ${x.cpu} ${x.repair_mode||''} ${x.tool_support||''} ${x.body}`.toLowerCase().includes(q);
     });
-    $('#lcards').innerHTML=list.length?`<div class="pgrid">${list.map(g=>{
+    const shown=list.slice(0,lVisibleCount);
+    $('#lcards').innerHTML=list.length?`<div class="learn-list-tools"><span class="mut" style="font-size:12px">Showing ${shown.length} of ${list.length} matching models</span></div><div class="pgrid">${shown.map(g=>{
       const body=String(g.body||'');
       const prev=body?body.length>150?body.slice(0,150)+'…':body:'No method/notes added yet.';
-      return `<div class="card">
+      return `<div class="card model-card">
         <div class="ch" style="margin-bottom:8px">
           <div>
             <h2 style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${esc(g.title)} ${g.code?`<code>${esc(g.code)}</code>`:''}</h2>
-            <p class="sub">${g.brand?`<span class="badge blue">${esc(g.brand)}</span> `:'<span class="badge">Other</span> '}${g.cpu?`<span class="badge">${esc(g.cpu)}</span> `:''}${g.repair_mode?`<span class="badge">${esc(g.repair_mode)}</span> `:''}${g.is_global?'<span class="badge ok">Global</span>':''}</p>
+            <p class="sub learn-meta">${g.brand?`<span class="badge blue">${esc(g.brand)}</span>`:'<span class="badge">Other</span>'}${g.cpu?`<span class="badge">${esc(g.cpu)}</span>`:''}${g.repair_mode?`<span class="badge">${esc(g.repair_mode)}</span>`:''}${g.is_global?'<span class="badge ok">Global</span>':''}</p>
           </div>
         </div>
-        <div class="mut" style="font-size:12.8px;white-space:pre-line;line-height:1.45;background:var(--sf2);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:12px">${esc(prev)}</div>
+        <div class="mut learn-summary" style="font-size:12.8px;white-space:pre-line;line-height:1.45;background:var(--sf2);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:12px">${esc(prev)}</div>
         <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:auto">
           <button class="btn sm" data-lcp="${g.id}">${ic('copy',14)} Copy</button>
           <button class="btn sm" data-tmatrix="${g.id}">Tool support${toolSupport.some(s=>s.guide_id===g.id)?` (${toolSupport.filter(s=>s.guide_id===g.id).length})`:''}</button>
           ${g.editable?`<button class="btn pri sm" data-led="${g.id}">Edit</button><button class="btn danger sm" data-ldel="${g.id}" aria-label="Delete">${ic('trash',14)}</button>`:'<span class="badge">Shared</span>'}
         </div>
       </div>`;
-    }).join('')}</div>`:`<div class="card">${empty('book','No models saved yet','Add your first model guide above — students can then browse brands & search models with .learn on WhatsApp.')}</div>`;
+    }).join('')}</div>${shown.length<list.length?`<div style="display:flex;justify-content:center;margin:14px 0 20px"><button type="button" class="btn" id="learnMore">Show ${Math.min(learnPageSize(),list.length-shown.length)} more · ${list.length-shown.length} remaining</button></div>`:''}`:`<div class="card">${empty('book','No models found','Try another model name, code, CPU/chipset, or brand.')}</div>`;
+
+    const more=$('#learnMore');
+    if(more)more.onclick=()=>{lVisibleCount+=learnPageSize();drawCards()};
 
     $$('[data-lcp]').forEach(b=>b.onclick=()=>{
       const g=items.find(x=>x.id===+b.dataset.lcp);
@@ -1533,7 +1570,7 @@ async function vLearn(){
         ${tools.map(tool=>{
           const support=rowFor(tool);
           return `<div class="card" style="padding:12px;margin:0 0 10px"><div class="ch"><b>${esc(tool.name)}</b><label class="field" style="display:flex;align-items:center;gap:7px;margin:0"><input type="checkbox" data-ts="${tool.id}" data-cap="verified" ${support.verified?'checked':''}><span>Verified</span></label></div>
-            <div class="grid3" style="gap:8px;margin:10px 0">${cap(tool,support,'imei','IMEI')}${cap(tool,support,'network','Network')}${cap(tool,support,'demo','Demo')}${cap(tool,support,'frp','FRP')}${cap(tool,support,'baseband','Baseband')}</div>
+            <div class="support-cap-grid">${cap(tool,support,'imei','IMEI')}${cap(tool,support,'network','Network')}${cap(tool,support,'demo','Demo')}${cap(tool,support,'frp','FRP')}${cap(tool,support,'baseband','Baseband')}</div>
             <label class="field"><span>Notes</span><input data-ts="${tool.id}" data-field="notes" maxlength="1000" value="${esc(support.notes||'')}" placeholder="Optional notes"></label>
             <label class="field" style="margin-bottom:0"><span>File / reference link</span><input data-ts="${tool.id}" data-field="fileUrl" maxlength="500" value="${esc(support.file_url||'')}" placeholder="https://..."></label>
           </div>`;
@@ -1557,6 +1594,7 @@ async function vLearn(){
         }},
       ],
     });
+    toolModal.el.querySelector('.modal')?.classList.add('tool-support-modal');
   };
 
   const drawBoxes=()=>{
@@ -1663,13 +1701,14 @@ async function vLearn(){
     }
   };
 
-  main(`<div class="pagehead"><div><h1>Learning Hub (<code>.learn</code>)</h1><span class="pagehead-sub">Manage searchable models and per-model tool support records.</span></div><span class="badge ok">${items.length} models · ${tools.length} tools</span></div>${subBanner()}
+  main(`<div class="learn-page">
+  <div class="pagehead"><div><h1>Learning Hub (<code>.learn</code>)</h1><span class="pagehead-sub">Manage searchable models and per-model tool support records.</span></div><span class="badge ok">${items.length} models · ${tools.length} tools</span></div>${subBanner()}
   <div class="seg" style="margin-bottom:14px"><button type="button" class="${lPane==='models'?'on':''}" id="lpModels">Models</button><button type="button" class="${lPane==='tools'?'on':''}" id="lpTools">Tools</button></div>
   <div id="learnModelsPane" style="display:${lPane==='models'?'block':'none'}">
   <div class="card"><div class="ch"><div><h2>${lEditId?'Edit Model Guide':'Add Model & Method Guide'}</h2><p class="sub">Enter a Model Title (and optional Short Code / Brand), then write the full instructions underneath.</p></div></div><div id="lform"></div></div>
   <div class="card"><div class="ch"><div><h2>Saved Models Library (${items.length})</h2><p class="sub">${brands.length?brands.map(b=>`${esc(b.brand)} (${b.count})`).join(' · '):'No brands yet'}</p></div></div>
     <div class="searchwrap">${ic('search',16)}<input class="inp" id="ls" placeholder="Find by model name, Oppo CPH / model code, CPU/chipset (e.g. MT6762)…" value="${esc(lSearch)}"></div>
-    <div class="chips" style="margin-bottom:0">
+    <div class="chips learn-filters" style="margin-bottom:0">
       <button type="button" class="chip ${lBrandFilter==='all'?'on':''}" data-lbf="all">All (${items.length})</button>
       ${brands.map(b=>`<button type="button" class="chip ${lBrandFilter.toLowerCase()===b.brand.toLowerCase()?'on':''}" data-lbf="${esc(b.brand)}">${esc(b.brand)} (${b.count})</button>`).join('')}
     </div>
@@ -1691,8 +1730,8 @@ async function vLearn(){
   drawTools();
   $('#lpModels').onclick=()=>{lPane='models';$('#learnModelsPane').style.display='block';$('#learnToolsPane').style.display='none';$('#lpModels').classList.add('on');$('#lpTools').classList.remove('on')};
   $('#lpTools').onclick=()=>{lPane='tools';$('#learnModelsPane').style.display='none';$('#learnToolsPane').style.display='block';$('#lpTools').classList.add('on');$('#lpModels').classList.remove('on')};
-  $$('[data-lbf]').forEach(b=>b.onclick=()=>{lBrandFilter=b.dataset.lbf;$$('[data-lbf]').forEach(x=>x.classList.toggle('on',x===b));drawCards()});
-  $('#ls').oninput=e=>{lSearch=e.target.value;drawCards()};
+  $$('[data-lbf]').forEach(b=>b.onclick=()=>{lBrandFilter=b.dataset.lbf;lVisibleCount=learnPageSize();$$('[data-lbf]').forEach(x=>x.classList.toggle('on',x===b));drawCards()});
+  $('#ls').oninput=e=>{lSearch=e.target.value;lVisibleCount=learnPageSize();drawCards()};
   drawCards();
 }
 boot();
