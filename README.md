@@ -32,6 +32,6 @@ Select **Node 22+** (recommended for zero-compile built-in `node:sqlite`, zero n
 `.menu` · `.store` · `.buy` · `.verify` · `.kick` · `.kickall` · `.group` · `.admin` · `.update` · `.guard` · `.badword` · `.rules`
 
 ## International Mobile Catalog
-The app automatically seeds a global 2023+ catalog for major international smartphone brands when the server starts. The entries appear in **Learning Hub** for every user and reseller. FRP guidance covers legitimate Google account recovery and authorized manufacturer service only; model-specific third-party tool support is marked **NOT VERIFIED** unless confirmed from the vendor's current official support material.
+The app automatically seeds a global catalog of common 2018-to-current models across the listed international brands when the server starts. Entries appear in **Learning Hub** for every user and reseller. Model codes and region-specific CPU variants can be completed or corrected from the panel or WhatsApp add command. FRP guidance covers legitimate Google account recovery and authorized manufacturer service only; model-specific third-party tool support is marked **NOT VERIFIED** unless confirmed from the vendor's current official support material.
 
 Add your own searchable record from WhatsApp with `.addmodel Infinix | Hot 9 | X680 | MediaTek MT6762A`; method/notes are optional. Search using `.find Hot 9`, `.find X680`, `.find MT6762A`, or use the Learning Hub search field in the web panel. The panel's single-model and multi-box forms also allow saving records without a method.
