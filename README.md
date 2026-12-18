@@ -21,7 +21,7 @@ Select **Node 22+** (recommended for zero-compile built-in `node:sqlite`, zero n
      ```
    - Also point an external uptime monitor (like UptimeRobot / cron-job.org every 1–5 min) at `https://yourdomain.com/health`.
    - **NEVER** run `node index.js` inside a Cron Job (causes `440 Connection Replaced`, `SQLITE_BUSY`, and 30-min kills).
-4. **Honest Shared-Hosting Caveat:** Keeping `DATA_DIR` outside `hbuilds` + 1-min `/health` cron prevents data wipes and minimizes HTTP-idle sleep without buying a VPS. However, if Hostinger performs a shared server maintenance/RAM/NPROC restart, there can be a ~1-minute reconnect pause until the next `/health` ping auto-restores saved WhatsApp sessions. For zero-gap 24/7 SLA, move later to a KVM VPS with PM2 or Docker (`restart: unless-stopped`).
+4. **Honest Shared-Hosting Caveat:** Keeping `DATA_DIR` outside `hbuilds` + 1-min `/health` cron prevents data wipes and minimizes HTTP-idle sleep without buying a VPS. A deploy or host restart necessarily drops the live socket briefly; saved credentials reconnect automatically. If old/new deploy processes overlap, WhatsApp may return `440`; the bot now retries every 60 seconds instead of permanently pausing. For zero-gap 24/7 SLA, use a deployment strategy with socket handoff or a KVM VPS with PM2/Docker (`restart: unless-stopped`), and ensure only one active bot process per account.
 
 ## International & Binance Pay Setup
 - Default display currency is `USD` (`$`), configurable via `CURRENCY` (`USD`, `USDT`, `EUR`, `GBP`, `INR`, `PKR`, `AED`).
