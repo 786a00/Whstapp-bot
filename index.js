@@ -7,6 +7,7 @@ const web = require('./lib/web');
 const { loadPlugins } = require('./lib/commands');
 
 D.ensureSuper();
+D.saveRollingBackup();
 D.seedInternationalMobileCatalog();
 D.seedDefaultLearnTools();
 console.log(`${config.BOT_NAME}: ${loadPlugins()} commands loaded`);

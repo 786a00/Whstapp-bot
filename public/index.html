@@ -937,6 +937,7 @@ function navItems(){
     ['learn','Learning Hub','book','Learn','Bot & Store'],
     ['links','Links','link','Links','Bot & Store'],
     ['products','Tools & Stock','box','Tools','Bot & Store'],
+    ['soldout','Sold Out','receipt','Sold Out','Bot & Store'],
     ['orders','Orders','receipt','Orders','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
     ['plans','Plans','layers','Plans','Administration'],
@@ -950,6 +951,7 @@ function navItems(){
     ['links','Links','link','Links','Bot & Store'],
     ['history','Bot Activity','clock','History','Overview'],
     ['products','Tools & Stock','box','Tools','Bot & Store'],
+    ['soldout','Sold Out','receipt','Sold Out','Bot & Store'],
     ['orders','Orders','receipt','Orders','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
   ];
@@ -961,6 +963,7 @@ function navItems(){
     ['links','Links','link','Links','Bot & Store'],
     ['history','Bot Activity','clock','History','Overview'],
     ['products','Tools & Stock','box','Tools','Bot & Store'],
+    ['soldout','Sold Out','receipt','Sold Out','Bot & Store'],
     ['orders','Orders','receipt','Orders','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
   ];
@@ -1029,7 +1032,7 @@ function shell(){
   startUpdateWatcher();
 }
 function setPill(s){const p=$('#wpill');if(!p)return;const isCooldown=s.state==='connected'&&(s.restrictedUntil||0)>Date.now();const m=isCooldown?['warn','Cooldown']:({connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting'],replaced:['bad','Conflict'],restricted:['bad','Restricted'],expired:['bad','Expired'],loggedout:['bad','Logged out']}[s.state]||['bad','Not linked']);p.className='pill '+m[0];const t=p.lastChild?.lastChild;if(t)t.textContent=m[1];else if(p.lastChild)p.lastChild.textContent=m[1];}
-const views={home:vHome,products:vProducts,orders:vOrders,wallets:vWallets,links:vLinks,commands:vCommands,learn:vLearn,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans};
+const views={home:vHome,products:vProducts,soldout:vSoldOut,orders:vOrders,wallets:vWallets,links:vLinks,commands:vCommands,learn:vLearn,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans};
 function render(){
   const items=navItems();
   const r=(location.hash.replace('#/','')||'home'),cur=items.find(i=>i[0]===r)||items[0],ok=cur[0];
@@ -1431,7 +1434,8 @@ async function openAddFileApp(groups,onSaved){
 
 async function vProducts(){
   const [all,groups]=await Promise.all([api('/products'),api('/price-groups')]);
-  const accts=all.filter(p=>(p.item_type||'account')==='account');
+  const accts=all.filter(p=>(p.item_type||'account')==='account'&&(p.stock>0||!p.sold));
+  const soldOutCnt=all.filter(p=>(p.item_type||'account')==='account'&&p.stock===0&&p.sold>0).length;
   const files=all.filter(p=>p.item_type==='file');
   if(!pLastGroup&&groups.length)pLastGroup=String(groups[0].id);
 
@@ -1455,8 +1459,9 @@ async function vProducts(){
       <button class="btn pri" id="np">${ic('plus',17)} Add Tool</button>
     </div></div>${subBanner()}
   <div class="seg" style="margin-bottom:14px">
-    <button type="button" id="ptAcc" class="${pTab==='accounts'?'on':''}">Tool Accounts (${accts.length})</button>
+    <button type="button" id="ptAcc" class="${pTab==='accounts'?'on':''}">Active Tools (${accts.length})</button>
     <button type="button" id="ptFile" class="${pTab==='files'?'on':''}">Add File Links (${files.length})</button>
+    ${soldOutCnt?`<a class="btn sm" href="#/soldout" style="margin-left:auto">Sold Out (${soldOutCnt}) →</a>`:''}
   </div>
 
   ${pTab==='accounts'
@@ -1574,6 +1579,52 @@ async function vProducts(){
     });
   }
 }
+
+let soSearch='',soType='all';
+async function vSoldOut(){
+  const qs=new URLSearchParams();
+  if(soSearch)qs.set('q',soSearch);
+  if(soType&&soType!=='all')qs.set('type',soType);
+  const d=await api('/soldout'+(qs.toString()?'?'+qs.toString():''));
+  const hist=d.history||[];
+  const tools=d.soldOutTools||[];
+  main(`<div class="pagehead"><div><h1>Sold Out &amp; Permanent Sales History</h1><span class="pagehead-sub">Depleted tools &amp; permanent timestamped history of every delivered sale — never deleted.</span></div><span class="badge ok">${ic('shield',14)} Permanent Archive</span></div>${subBanner()}
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-top"><span class="kpi-ic">${ic('receipt',18)}</span><span class="badge ok">Saved Forever</span></div><div class="v tnum">${d.totalSold||0}</div><div class="l">Total Sold Records</div></div>
+    <div class="kpi"><div class="kpi-top"><span class="kpi-ic">${ic('box',18)}</span></div><div class="v tnum">${tools.length}</div><div class="l">Sold-Out Tools (0 Left)</div></div>
+    <div class="kpi"><div class="kpi-top"><span class="kpi-ic">${ic('wallet',18)}</span></div><div class="v tnum">${money(d.totalRevenue||0)}</div><div class="l">Total Lifetime Sales</div></div>
+  </div>
+
+  <div class="card"><div class="ch"><div><h2>Sold Out Tools — Unlisted From Store (${tools.length})</h2><p class="sub">These tools hit 0 available stock and were automatically unlisted from <code>.store</code> / <code>.buy</code> so no login can ever be sent twice. Restock anytime to relist.</p></div></div>
+    <div class="list">${tools.map(t=>`<div class="row" style="align-items:center;gap:12px;flex-wrap:wrap">
+      <div class="l"><b>${esc(t.name)} <span class="badge warn">Sold Out (0 stock)</span> <span class="badge">#${t.id}</span></b>
+        <span class="mut tnum" style="font-size:12.5px;display:block;margin-top:3px">${money(t.price)} · ${t.sold} delivered · Last sold: ${fdt(t.last_sold_at)}</span>
+      </div>
+      <button type="button" class="btn pri sm" data-sorest="${t.id}" data-sonm="${esc(t.name)}">${ic('plus',14)} Restock</button>
+    </div>`).join('')||empty('check','No depleted tools','Tools whose stock runs out automatically appear here.')}</div>
+  </div>
+
+  <div class="card"><div class="ch"><div><h2>Permanent Sold History (${hist.length})</h2><p class="sub">Complete date, time, credentials/link, buyer &amp; expiry record for every sale — protected permanently.</p></div></div>
+    <div class="searchwrap">${ic('search',16)}<input class="inp" id="sos" placeholder="Search by tool name, username/link, buyer phone or order ID…" value="${esc(soSearch)}"></div>
+    <div class="chips">${[['all','All Sales'],['account','Tool Accounts'],['file','Paid File Links']].map(x=>`<button type="button" class="chip ${soType===x[0]?'on':''}" data-sot="${x[0]}">${x[1]}</button>`).join('')}</div>
+    <div class="list">${hist.map(h=>`<div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
+      <div class="l" style="min-width:230px;flex:1">
+        <b style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="badge ${h.item_type==='file'?'blue':'ok'}">${h.item_type==='file'?'File Link':'Tool Account'}</span> <span>${esc(h.product_name)}</span> <span class="badge">#${esc(h.order_id)}</span> <span class="badge ok">${money(h.amount)}</span></b>
+        <div class="mut tnum" style="font-size:12.5px;margin-top:4px">🙋 Buyer: <b>+${esc(h.buyer_phone)}</b> · Method: ${esc(h.provider||'manual')}</div>
+        <div class="mut tnum" style="font-size:12.5px;margin-top:2px">🕒 Sold: <b>${fdt(h.sold_at)}</b> · ⏰ Expiry: ${h.expires_at?fdt(h.expires_at):'No Expiry'}</div>
+        ${h.cred_user?`<div class="mut" style="font-size:12px;margin-top:4px;word-break:break-all">${h.item_type==='file'?'🔗 Link:':'👤 User:'} <code>${esc(h.cred_user)}</code>${h.cred_pass?` · 🔑 Pass: <code>${esc(h.cred_pass)}</code>`:''}</div>`:''}
+      </div>
+    </div>`).join('')||empty('receipt','No sold history yet','Delivered tools and paid files are archived here forever with date & time.')}</div>
+  </div>`);
+
+  $('#sos').onkeydown=e=>{if(e.key==='Enter'){soSearch=$('#sos').value;vSoldOut()}};
+  $('#sos').onchange=()=>{if($('#sos').value!==soSearch){soSearch=$('#sos').value;vSoldOut()}};
+  $$('[data-sot]').forEach(b=>b.onclick=()=>{soType=b.dataset.sot;vSoldOut()});
+  $$('[data-sorest]').forEach(b=>b.onclick=()=>{const id=b.dataset.sorest;modal({title:'Restock Sold-Out Tool · '+b.dataset.sonm,html:`<label class="field"><span>One account per line</span><textarea id="srtx" placeholder="username:password&#10;username2:password2"></textarea><small id="srcnt">0 valid lines</small></label>`,
+    actions:[{label:'Cancel'},{label:'Restock Tool',cls:'pri',fn:async()=>{const r=await api('/products/'+id+'/stock','POST',{text:val('srtx')});if(!r.added){toast('No valid lines found','err');return false}toast(r.added+' accounts added — tool relisted!');vSoldOut()}}]});
+    $('#srtx').oninput=()=>{const n=val('srtx').split('\n').filter(l=>{const i=l.indexOf(':');return i>0&&i<l.length-1}).length;$('#srcnt').textContent=n+' valid line'+(n===1?'':'s')}});
+}
+
 let ofilter='all';
 async function vOrders(){
   const all=await api('/orders');

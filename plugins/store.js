@@ -98,12 +98,13 @@ cmd({ name: 'balance', alias: ['bal', 'wallet', 'account'], category: ST, cooldo
 }});
 
 cmd({ name: 'store', alias: ['tools', 'rent'], category: ST, cooldownMs: 1000, desc: 'Browse available tools & pricing', run: c => {
-  const list = db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id);
-  if (!list.length) return c.reply('No tools are currently available in the store.');
+  const raw = db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id);
+  const list = raw.filter(p => p.item_type === 'file' || D.stockCount(p.id) > 0);
+  if (!list.length) return c.reply('No tools or files are currently in stock.');
   const acc = !c.isGroup ? resolveCtxAccount(c) : null;
   const header = acc
-    ? `🛒 *Available Tools*\n💳 *Your Account (+${acc.phone}) Balance:* *${config.money(acc.balance)}*\n\n`
-    : '🛒 *Available Tools*\n\n';
+    ? `🛒 *Available Tools & Files*\n💳 *Your Account (+${acc.phone}) Balance:* *${config.money(acc.balance)}*\n\n`
+    : '🛒 *Available Tools & Files*\n\n';
   c.reply(
     header +
     list.map((p, idx) => {
@@ -111,9 +112,9 @@ cmd({ name: 'store', alias: ['tools', 'rent'], category: ST, cooldownMs: 1000, d
       const dur = isFile ? 'File Link' : D.fmtDuration(p.days, p.hours);
       const cnt = isFile ? 1 : D.stockCount(p.id);
       const canPay = acc && acc.balance + 1e-9 >= p.price;
-      const stockTxt = isFile ? '📁 Instant File Link' : (cnt ? `✅ In stock (${cnt})` : '❌ Out of stock');
+      const stockTxt = isFile ? '📁 Instant File Link' : `✅ In stock (${cnt})`;
       return `*${idx + 1}.* ${p.name} _(ID: ${p.id})_\n   💵 ${config.money(p.price)}${dur ? ` / ${dur}` : ''} — ${stockTxt}` +
-        (acc ? (canPay && cnt ? ' · ⚡ Ready' : !canPay ? ` · Need +${config.money(Math.max(0, p.price - acc.balance))}` : '') : '') +
+        (acc ? (canPay ? ' · ⚡ Ready' : ` · Need +${config.money(Math.max(0, p.price - acc.balance))}`) : '') +
         (p.description ? '\n   ' + p.description : '');
     }).join('\n\n') +
     `\n\nTo select & buy with your wallet: *${c.prefix}buy*\nPaid files only: *${c.prefix}files*`
@@ -143,34 +144,36 @@ cmd({ name: 'buy', category: ST, cooldownMs: 200, desc: 'Select a tool or file t
   const acc = resolveCtxAccount(c);
   if (!acc) return c.reply('❌ Could not resolve your WhatsApp phone account.');
 
-  const list = db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id);
-  if (!list.length) return c.reply('No tools or files are currently available in the store.');
+  const allList = db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id);
+  const availList = allList.filter(p => p.item_type === 'file' || D.stockCount(p.id) > 0);
+  if (!allList.length) return c.reply('No tools or files are currently available in the store.');
 
   const firstArg = String(c.args[0] || '').trim();
   if (!firstArg) {
-    c.markBuyOpen({ choices: list.map(p => ({ id: p.id, name: p.name, price: p.price })) });
+    if (!availList.length) return c.reply('😔 All tools are currently sold out. Please check back soon.');
+    c.markBuyOpen({ choices: availList.map(p => ({ id: p.id, name: p.name, price: p.price })) });
     return c.reply(
       `🛒 *Select a Tool or File to Buy*\n` +
       `📱 Account: *+${acc.phone}* · 💰 Balance: *${config.money(acc.balance)}*\n\n` +
-      list.map((p, idx) => {
+      availList.map((p, idx) => {
         const isFile = p.item_type === 'file';
         const dur = isFile ? 'File Link' : D.fmtDuration(p.days, p.hours);
         const cnt = isFile ? 1 : D.stockCount(p.id);
         const ready = cnt > 0 && acc.balance + 1e-9 >= p.price;
-        const stTxt = isFile ? '📁 File Link' : (cnt ? `✅ Stock: ${cnt}` : '❌ Out of stock');
+        const stTxt = isFile ? '📁 File Link' : `✅ Stock: ${cnt}`;
         return `*${idx + 1}.* ${p.name}${dur ? ` (${dur})` : ''} — *${config.money(p.price)}*\n   ${stTxt}${ready ? ' · ⚡ Instant Wallet Buy' : ''}`;
       }).join('\n\n') +
-      `\n\n👉 *Reply with number (1-${list.length})* to pay from your balance and receive credentials or download link.\nReply *0* to cancel.`
+      `\n\n👉 *Reply with number (1-${availList.length})* to pay from your balance and receive credentials or download link.\nReply *0* to cancel.`
     );
   }
 
   let p = null;
   if (firstArg.startsWith('#id:')) {
     const pid = +firstArg.slice(4);
-    p = list.find(x => x.id === pid) || null;
+    p = allList.find(x => x.id === pid) || null;
   } else {
     const n = Math.floor(+firstArg);
-    if (n > 0) p = list.find(x => x.id === n) || list[n - 1] || null;
+    if (n > 0) p = allList.find(x => x.id === n) || availList[n - 1] || null;
   }
   if (!p) return c.reply(`Tool not found. Run *${c.prefix}buy* to view numbered tools.`);
 
