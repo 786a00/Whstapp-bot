@@ -152,7 +152,7 @@ cmd({ name: 'buy', category: ST, cooldownMs: 200, desc: 'Select a tool to buy wi
     });
     if (res.ok) {
       await c.reply(walletReceiptText(res));
-      await pay.notifySoldGroups(c.admin, res.o, res.p, res.s).catch(() => {});
+      await pay.notifySale(c.admin, res.o, res.p, res.s, { remainingBalance: res.balanceAfter }).catch(() => {});
       return;
     }
     if (res.suspended) return c.reply(`⛔ ${res.err}`);
