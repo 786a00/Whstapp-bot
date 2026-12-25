@@ -231,3 +231,30 @@ cmd({
     return c.reply(`🗑 Deleted guide *${hit.title}*.`);
   },
 });
+
+cmd({
+  name: 'links',
+  alias: ['fwlinks', 'firmware', 'files'],
+  category: L,
+  owner: true,
+  desc: 'Search captured MediaFire / Google Drive firmware links & passwords (.links samsung)',
+  run: c => {
+    const q = String(c.rawBody || '').trim();
+    const res = D.listFirmwareLinks(c.admin.id, { q, limit: 500 });
+    if (!res.links.length) {
+      return c.reply(q
+        ? `🔍 No saved firmware links matching *${q}*.`
+        : '📂 No firmware links captured yet.\nAny MediaFire, Google Drive, or firmware links shared in chats appear automatically in the Panel *Links* tab.');
+    }
+    const shown = res.links.slice(0, 15);
+    c.reply(
+      `🔗 *Saved Firmware Links (${res.links.length})*${q ? ` · Filter: _${q}_` : ''}\n\n` +
+      shown.map((x, i) =>
+        `*${i + 1}. [${x.provider}]* ${x.title}\n` +
+        `🔗 ${x.url}\n` +
+        (x.password ? `🔑 Pass: \`${x.password}\`` : '🔓 _No password_')
+      ).join('\n\n') +
+      (res.links.length > 15 ? `\n\n_Showing top 15 of ${res.links.length}. View all in the Panel -> Links tab._` : '')
+    );
+  },
+});
