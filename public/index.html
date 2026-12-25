@@ -1398,24 +1398,181 @@ async function vAdmins(){
   draw();
 }
 
-/* ---------- store & payments & plans ---------- */
+/* ---------- store, file links, price groups & payments ---------- */
+let pTab='accounts',pLastGroup=localStorage.getItem('ikp_last_pgroup')||'',pFileSearch='';
+async function openAddFileApp(groups,onSaved){
+  const grpOpts=groups.map(g=>`<option value="${g.id}" ${String(g.id)===String(pLastGroup)?'selected':''}>${esc(g.name)} — ${money(g.price)}</option>`).join('');
+  const m=modal({
+    title:'Quick Add Paid File Link App',
+    html:`<p class="mut" style="font-size:12.5px;margin:0 0 12px">Select a preset price group once and add multiple file links back-to-back. Customers buying on WhatsApp (<code>.files</code> / <code>.buy</code>) automatically pay this price from their balance.</p>
+    <label class="field"><span>File / Model Name *</span><input id="afn" maxlength="80" placeholder="e.g. Samsung A125F U2 FRP"></label>
+    <label class="field"><span>Download Link (URL) *</span><input id="afu" placeholder="https://www.mediafire.com/file/..."></label>
+    <div class="grid2"><label class="field"><span>Price Group Dropdown *</span><select id="afg">${grpOpts}<option value="custom" ${!groups.length||pLastGroup==='custom'?'selected':''}>Custom Price…</option></select></label>
+    <label class="field" id="afpWrap" style="display:${!groups.length||pLastGroup==='custom'?'block':'none'}"><span>Custom Price (${esc(me?.currency||'USD')})</span><input id="afp" type="number" step="any" min="0.01" inputmode="decimal" placeholder="2.00"></label></div>
+    <div class="grid2"><label class="field"><span>Archive Password (optional)</span><input id="afpw" maxlength="100" placeholder="e.g. 123456"></label>
+    <label class="field"><span>Notes (optional)</span><input id="afd" maxlength="300" placeholder="Model / version notes"></label></div>`,
+    actions:[
+      {label:'Done'},
+      {label:'Save & Add Another',cls:'pri',keep:true,fn:async()=>{
+        const sel=val('afg');
+        pLastGroup=sel;localStorage.setItem('ikp_last_pgroup',sel);
+        const payload={itemType:'file',name:val('afn'),fileUrl:val('afu'),filePassword:val('afpw'),description:val('afd')};
+        if(sel&&sel!=='custom')payload.priceGroupId=+sel;else payload.price=val('afp');
+        await api('/products','POST',payload);
+        toast('Paid file added! Ready for next link.');
+        $('#afn',m.el).value='';$('#afu',m.el).value='';$('#afpw',m.el).value='';$('#afd',m.el).value='';
+        $('#afn',m.el).focus();
+        onSaved?.();
+      }},
+    ],
+  });
+  $('#afg',m.el).onchange=()=>{const isC=$('#afg',m.el).value==='custom';$('#afpWrap',m.el).style.display=isC?'block':'none';pLastGroup=$('#afg',m.el).value;localStorage.setItem('ikp_last_pgroup',pLastGroup)};
+}
+
 async function vProducts(){
-  const list=await api('/products');
+  const [all,groups]=await Promise.all([api('/products'),api('/price-groups')]);
+  const accts=all.filter(p=>(p.item_type||'account')==='account');
+  const files=all.filter(p=>p.item_type==='file');
+  if(!pLastGroup&&groups.length)pLastGroup=String(groups[0].id);
+
   const addTool=()=>{modal({title:'New Tool License',html:`<label class="field"><span>Name</span><input id="pn" maxlength="80" placeholder="e.g. Pro Tool License – 6 Hours"></label><label class="field"><span>Price (${esc(me?.currency||'USD')})</span><input id="pp" type="number" step="any" inputmode="decimal" min="0.01"></label>
   <div style="font-size:12.5px;font-weight:600;color:var(--tx2);margin-bottom:7px">Validity Presets (Hours / Days)</div>
   <div class="chips" id="ptp"><button type="button" class="chip" data-td="0" data-th="0">No Limit</button>${DUR_PRESETS.map(x=>`<button type="button" class="chip" data-td="${x[1]}" data-th="${x[2]}">${x[0]}</button>`).join('')}</div>
   <div class="grid2"><label class="field"><span>Custom Days</span><input id="pd" type="number" inputmode="numeric" min="0" placeholder="0"></label><label class="field"><span>Custom Hours</span><input id="ph" type="number" inputmode="numeric" min="0" placeholder="0"></label></div>
   <label class="field"><span>Description (optional)</span><input id="pdsc" maxlength="300"></label>`,
-    actions:[{label:'Cancel'},{label:'Add tool',cls:'pri',fn:async()=>{await api('/products','POST',{name:val('pn'),price:val('pp'),days:val('pd'),hours:val('ph'),description:val('pdsc')});toast('Tool added');vProducts();}}]});
+    actions:[{label:'Cancel'},{label:'Add tool',cls:'pri',fn:async()=>{await api('/products','POST',{itemType:'account',name:val('pn'),price:val('pp'),days:val('pd'),hours:val('ph'),description:val('pdsc')});toast('Tool added');vProducts();}}]});
     $$('#ptp [data-td]').forEach(b=>b.onclick=()=>{$('#pd').value=b.dataset.td;$('#ph').value=b.dataset.th;$$('#ptp [data-td]').forEach(x=>x.classList.toggle('on',x===b))});
   };
-  main(`<div class="pagehead"><div><h1>Tools & Stock (${list.length})</h1><span class="pagehead-sub">Manage rentable tool licenses and account credentials stock.</span></div><button class="btn pri" id="np">${ic('plus',17)} Add Tool</button></div>${subBanner()}
-  ${list.length?`<div class="pgrid">${list.map(p=>{const tot=p.stock+p.sold,pct=tot?Math.round(p.stock/tot*100):0,dur=fmtDur(p.days,p.hours);return `<div class="card"><div class="ch" style="margin-bottom:6px"><div><h2>${esc(p.name)}</h2><p class="sub tnum">#${p.id} · ${money(p.price)}${dur?' / '+esc(dur):''}</p></div><span class="badge ${p.stock?'ok':'bad'}">${p.stock?p.stock+' in stock':'Out of stock'}</span></div>${p.description?`<p class="mut" style="font-size:13px">${esc(p.description)}</p>`:''}<div class="bar"><i style="width:${pct}%"></i></div><p class="mut tnum" style="font-size:12.5px">${p.sold} sold · ${p.stock} available</p><div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri sm" data-s="${p.id}" data-n="${esc(p.name)}">${ic('plus',14)} Add Stock</button><button class="btn danger sm" data-d="${p.id}" aria-label="Delete">${ic('trash',14)}</button></div></div>`}).join('')}</div>`:`<div class="card">${empty('box','No tools yet','Add the tools you rent out, then upload their account logins as stock.')}</div>`}`);
+
+  const qf=pFileSearch.trim().toLowerCase();
+  const filteredFiles=files.filter(f=>!qf||f.name.toLowerCase().includes(qf)||(f.file_url||'').toLowerCase().includes(qf)||(f.price_group_name||'').toLowerCase().includes(qf));
+  const grpOpts=groups.map(g=>`<option value="${g.id}" ${String(g.id)===String(pLastGroup)?'selected':''}>${esc(g.name)} — ${money(g.price)}</option>`).join('');
+  const useCustomPrice=!groups.length||pLastGroup==='custom';
+
+  main(`<div class="pagehead"><div><h1>Tools, Stock &amp; Paid File Links</h1><span class="pagehead-sub">Manage rentable tool accounts and paid file links with reusable Price Groups.</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="openAfApp">${ic('link',16)} Quick File Link App</button>
+      <button class="btn pri" id="np">${ic('plus',17)} Add Tool</button>
+    </div></div>${subBanner()}
+  <div class="seg" style="margin-bottom:14px">
+    <button type="button" id="ptAcc" class="${pTab==='accounts'?'on':''}">Tool Accounts (${accts.length})</button>
+    <button type="button" id="ptFile" class="${pTab==='files'?'on':''}">Add File Links (${files.length})</button>
+  </div>
+
+  ${pTab==='accounts'
+    ?(accts.length?`<div class="pgrid">${accts.map(p=>{const tot=p.stock+p.sold,pct=tot?Math.round(p.stock/tot*100):0,dur=fmtDur(p.days,p.hours);return `<div class="card"><div class="ch" style="margin-bottom:6px"><div><h2>${esc(p.name)}</h2><p class="sub tnum">#${p.id} · ${money(p.price)}${dur?' / '+esc(dur):''}</p></div><span class="badge ${p.stock?'ok':'bad'}">${p.stock?p.stock+' in stock':'Out of stock'}</span></div>${p.description?`<p class="mut" style="font-size:13px">${esc(p.description)}</p>`:''}<div class="bar"><i style="width:${pct}%"></i></div><p class="mut tnum" style="font-size:12.5px">${p.sold} sold · ${p.stock} available</p><div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri sm" data-s="${p.id}" data-n="${esc(p.name)}">${ic('plus',14)} Add Stock</button><button class="btn danger sm" data-d="${p.id}" aria-label="Delete">${ic('trash',14)}</button></div></div>`}).join('')}</div>`:`<div class="card">${empty('box','No tools yet','Add the tools you rent out, then upload their account logins as stock.')}</div>`)
+    :`
+    <div class="card"><div class="ch"><div><h2>Preset Price Groups (${groups.length})</h2><p class="sub">Set your category prices once so you only pick a group from the dropdown when adding files.</p></div>
+      ${!groups.length?`<button type="button" class="btn sm" id="pgSeed">${ic('bolt',14)} Load Starter Presets ($2, $5, $10)</button>`:''}</div>
+      ${groups.length?`<div class="chips" style="margin-bottom:12px">${groups.map(g=>`<span class="badge ok" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px">${esc(g.name)} · <b>${money(g.price)}</b> <button type="button" data-pgd="${g.id}" style="border:0;background:transparent;color:inherit;cursor:pointer;padding:0;line-height:1" aria-label="Delete group">×</button></span>`).join('')}</div>`:'<p class="mut" style="font-size:12.5px;margin:0 0 12px">No price groups yet. Add your groups below (e.g. FRP File = $2, Firmware = $5).</p>'}
+      <div class="grid3" style="align-items:end">
+        <label class="field" style="margin:0"><span>Price Group Name</span><input id="pgn" maxlength="60" placeholder="e.g. FRP File / Firmware"></label>
+        <label class="field" style="margin:0"><span>Preset Price (${esc(me?.currency||'USD')})</span><input id="pgp" type="number" step="any" min="0.01" inputmode="decimal" placeholder="2.00"></label>
+        <button type="button" class="btn pri" id="pga">${ic('plus',15)} Save Price Group</button>
+      </div>
+    </div>
+
+    <div class="card"><div class="ch"><div><h2>Add Paid File Link (Fast Workflow)</h2><p class="sub">Enter file name &amp; download link, choose a Price Group dropdown, and add — customer balance automatically deducts when bought on WhatsApp (<code>.files</code> / <code>.buy</code>).</p></div></div>
+      <div class="grid2">
+        <label class="field"><span>File / Model Name *</span><input id="fln" maxlength="80" placeholder="e.g. Samsung A125F U2 FRP"></label>
+        <label class="field"><span>Price Group Dropdown *</span><select id="flg">${grpOpts}<option value="custom" ${useCustomPrice?'selected':''}>Custom Price…</option></select></label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>Download URL *</span><input id="flu" placeholder="https://www.mediafire.com/file/..."></label>
+        <label class="field" id="flpWrap" style="display:${useCustomPrice?'block':'none'}"><span>Custom Price (${esc(me?.currency||'USD')})</span><input id="flp" type="number" step="any" min="0.01" inputmode="decimal" placeholder="2.00"></label>
+        <label class="field" id="flpwBox" style="display:${useCustomPrice?'none':'block'}"><span>Archive Password (optional)</span><input id="flpw1" maxlength="100" placeholder="e.g. 123456"></label>
+      </div>
+      ${useCustomPrice?`<label class="field"><span>Archive Password (optional)</span><input id="flpw2" maxlength="100" placeholder="e.g. 123456"></label>`:''}
+      <label class="field"><span>Notes / Description (optional)</span><input id="fld" maxlength="300" placeholder="Model, binary or extra info"></label>
+      <button type="button" class="btn pri" id="fladd">${ic('plus',16)} Add File Link</button>
+    </div>
+
+    <div class="card"><div class="ch"><div><h2>Paid File Links Catalog (${filteredFiles.length})</h2><p class="sub">Every link listed here is purchasable in <code>.store</code>, <code>.files</code> and <code>.buy</code>.</p></div></div>
+      <div class="searchwrap">${ic('search',16)}<input class="inp" id="fls" placeholder="Search file name, link, or price group…" value="${esc(pFileSearch)}"></div>
+      <div class="list">${filteredFiles.map(p=>`<div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div class="l" style="min-width:230px;flex:1">
+          <b style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>${esc(p.name)}</span> <span class="badge ok">${money(p.price)}</span>${p.price_group_name?`<span class="badge blue">${esc(p.price_group_name)}</span>`:''}<span class="badge">#${p.id}</span></b>
+          <div style="margin-top:4px;word-break:break-all;font-size:12.5px"><a href="${esc(p.file_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--pri);text-decoration:underline">${esc(p.file_url)}</a></div>
+          <span class="mut tnum" style="font-size:12px;display:block;margin-top:4px">${p.file_password?`🔑 Pass: <code>${esc(p.file_password)}</code> · `:''}${p.sold||0} sold${p.description?' · '+esc(p.description):''}</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn sm" data-flcp="${esc(p.file_url)}">${ic('copy',14)} Copy Link</button>
+          <button type="button" class="btn sm" data-fled="${p.id}">Edit</button>
+          <button type="button" class="btn danger sm" data-d="${p.id}" aria-label="Delete">${ic('trash',14)}</button>
+        </div>
+      </div>`).join('')||empty('link','No paid file links yet','Create a Price Group above and add your first purchasable file link.')}</div>
+    </div>`}`);
+
+  $('#ptAcc').onclick=()=>{pTab='accounts';vProducts()};
+  $('#ptFile').onclick=()=>{pTab='files';vProducts()};
   $('#np').onclick=addTool;
-  $$('[data-s]').forEach(b=>b.onclick=()=>{const id=b.dataset.s;modal({title:'Add Stock · '+b.dataset.n,html:`<label class="field"><span>One account per line</span><textarea id="stx" placeholder="username:password&#10;username2:password2"></textarea><small id="scnt">0 valid lines</small></label>`,
-    actions:[{label:'Cancel'},{label:'Add Stock',cls:'pri',fn:async()=>{const r=await api('/products/'+id+'/stock','POST',{text:val('stx')});if(!r.added){toast('No valid lines found','err');return false}toast(r.added+' accounts added');vProducts()}}]});
-    $('#stx').oninput=()=>{const n=val('stx').split('\n').filter(l=>{const i=l.indexOf(':');return i>0&&i<l.length-1}).length;$('#scnt').textContent=n+' valid line'+(n===1?'':'s')}});
-  $$('[data-d]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('The tool will be removed from your store. Past orders stay in your history.','Delete tool',true)){await api('/products/'+b.dataset.d,'DELETE');vProducts()}}));
+  $('#openAfApp').onclick=()=>openAddFileApp(groups,()=>vProducts());
+  $$('[data-d]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('This item will be removed from your store. Past orders stay in your history.','Delete',true)){await api('/products/'+b.dataset.d,'DELETE');vProducts()}}));
+
+  if(pTab==='accounts'){
+    $$('[data-s]').forEach(b=>b.onclick=()=>{const id=b.dataset.s;modal({title:'Add Stock · '+b.dataset.n,html:`<label class="field"><span>One account per line</span><textarea id="stx" placeholder="username:password&#10;username2:password2"></textarea><small id="scnt">0 valid lines</small></label>`,
+      actions:[{label:'Cancel'},{label:'Add Stock',cls:'pri',fn:async()=>{const r=await api('/products/'+id+'/stock','POST',{text:val('stx')});if(!r.added){toast('No valid lines found','err');return false}toast(r.added+' accounts added');vProducts()}}]});
+      $('#stx').oninput=()=>{const n=val('stx').split('\n').filter(l=>{const i=l.indexOf(':');return i>0&&i<l.length-1}).length;$('#scnt').textContent=n+' valid line'+(n===1?'':'s')}});
+  }else{
+    if($('#pgSeed'))$('#pgSeed').onclick=()=>run(async()=>{
+      for(const [nm,pr] of [['FRP File',2],['Firmware File',5],['VIP Dump / Boot',10]])await api('/price-groups','POST',{name:nm,price:pr});
+      toast('Starter price groups added');pLastGroup='';vProducts();
+    });
+    $('#pga').onclick=()=>run(async()=>{
+      const r=await api('/price-groups','POST',{name:val('pgn'),price:val('pgp')});
+      pLastGroup=String(r.group.id);localStorage.setItem('ikp_last_pgroup',pLastGroup);
+      toast('Price group saved');vProducts();
+    });
+    $$('[data-pgd]').forEach(b=>b.onclick=()=>run(async()=>{
+      await api('/price-groups/'+b.dataset.pgd,'DELETE');
+      if(String(pLastGroup)===String(b.dataset.pgd))pLastGroup='';
+      toast('Price group deleted');vProducts();
+    }));
+    $('#flg').onchange=()=>{
+      const sel=val('flg'),isC=sel==='custom';
+      pLastGroup=sel;localStorage.setItem('ikp_last_pgroup',sel);
+      $('#flpWrap').style.display=isC?'block':'none';
+      if($('#flpwBox'))$('#flpwBox').style.display=isC?'none':'block';
+      if(isC)vProducts();
+    };
+    const submitFile=()=>run(async()=>{
+      const sel=val('flg');
+      pLastGroup=sel;localStorage.setItem('ikp_last_pgroup',sel);
+      const pw=sel==='custom'?val('flpw2'):val('flpw1');
+      const payload={itemType:'file',name:val('fln'),fileUrl:val('flu'),filePassword:pw,description:val('fld')};
+      if(sel&&sel!=='custom')payload.priceGroupId=+sel;else payload.price=val('flp');
+      await api('/products','POST',payload);
+      toast('Paid file link added!');
+      await vProducts();
+      const inp=$('#fln');if(inp)inp.focus();
+    });
+    $('#fladd').onclick=submitFile;
+    $('#fls').onkeydown=e=>{if(e.key==='Enter'){pFileSearch=$('#fls').value;vProducts()}};
+    $('#fls').onchange=()=>{if($('#fls').value!==pFileSearch){pFileSearch=$('#fls').value;vProducts()}};
+    $$('[data-flcp]').forEach(b=>b.onclick=()=>copyText(b.dataset.flcp,'Link copied'));
+    $$('[data-fled]').forEach(b=>b.onclick=()=>{
+      const p=files.find(x=>String(x.id)===b.dataset.fled);
+      if(!p)return;
+      const eOpts=groups.map(g=>`<option value="${g.id}" ${g.id===p.price_group_id?'selected':''}>${esc(g.name)} — ${money(g.price)}</option>`).join('');
+      const em=modal({
+        title:'Edit Paid File Link',
+        html:`<label class="field"><span>File / Model Name</span><input id="efn" maxlength="80" value="${esc(p.name)}"></label>
+        <label class="field"><span>Download URL</span><input id="efu" value="${esc(p.file_url)}"></label>
+        <div class="grid2"><label class="field"><span>Price Group</span><select id="efg"><option value="0">-- Keep Custom Price --</option>${eOpts}</select></label>
+        <label class="field"><span>Price (${esc(me?.currency||'USD')})</span><input id="efp" type="number" step="any" min="0.01" value="${esc(p.price)}"></label></div>
+        <div class="grid2"><label class="field"><span>Archive Password</span><input id="efpw" maxlength="100" value="${esc(p.file_password)}"></label>
+        <label class="field"><span>Notes</span><input id="efd" maxlength="300" value="${esc(p.description)}"></label></div>`,
+        actions:[{label:'Cancel'},{label:'Save Changes',cls:'pri',fn:async()=>{
+          const pg=+val('efg');
+          const pl={name:val('efn'),fileUrl:val('efu'),filePassword:val('efpw'),description:val('efd'),priceGroupId:pg};
+          if(!pg)pl.price=val('efp');
+          await api('/products/'+p.id,'PUT',pl);
+          toast('Paid file updated');vProducts();
+        }}],
+      });
+      $('#efg',em.el).onchange=()=>{const g=groups.find(x=>String(x.id)===$('#efg',em.el).value);if(g)$('#efp',em.el).value=g.price};
+    });
+  }
 }
 let ofilter='all';
 async function vOrders(){

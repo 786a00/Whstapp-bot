@@ -234,7 +234,7 @@ cmd({
 
 cmd({
   name: 'links',
-  alias: ['fwlinks', 'firmware', 'files'],
+  alias: ['fwlinks', 'firmware'],
   category: L,
   owner: true,
   desc: 'Search captured MediaFire / Google Drive firmware links & passwords (.links samsung)',

@@ -37,7 +37,22 @@ function resolveCtxAccount(c, targetInput = '') {
 }
 
 function walletReceiptText(res) {
-  const { o, p, s, account, balanceBefore, balanceAfter } = res;
+  const { o, p, s, account, balanceBefore, balanceAfter, isFile } = res;
+  if (isFile || p?.item_type === 'file') {
+    return (
+      `✅ *File Purchased & Unlocked!*\n` +
+      `━━━━━━━━━━━━━━━━━━\n` +
+      `🆔 Order: *${o.id}*\n` +
+      `📁 File: *${p?.name || 'File'}*\n\n` +
+      `🔗 *Download Link:*\n${p?.file_url || '-'}\n` +
+      (p?.file_password ? `🔑 *Archive Password:* \`${p.file_password}\`\n` : '') +
+      `\n💳 *Wallet Receipt (+${account.phone})*\n` +
+      `• Previous Balance: ${config.money(balanceBefore)}\n` +
+      `• Deducted: *-${config.money(p.price)}*\n` +
+      `• *Remaining Balance: ${config.money(balanceAfter)}*\n\n` +
+      `Thank you! 🙏`
+    );
+  }
   const dur = D.fmtDuration(p?.days, p?.hours);
   const exp = o?.expires_at ? new Date(o.expires_at).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : '';
   return (
@@ -92,38 +107,60 @@ cmd({ name: 'store', alias: ['tools', 'rent'], category: ST, cooldownMs: 1000, d
   c.reply(
     header +
     list.map((p, idx) => {
-      const dur = D.fmtDuration(p.days, p.hours);
-      const cnt = D.stockCount(p.id);
+      const isFile = p.item_type === 'file';
+      const dur = isFile ? 'File Link' : D.fmtDuration(p.days, p.hours);
+      const cnt = isFile ? 1 : D.stockCount(p.id);
       const canPay = acc && acc.balance + 1e-9 >= p.price;
-      return `*${idx + 1}.* ${p.name} _(ID: ${p.id})_\n   💵 ${config.money(p.price)}${dur ? ` / ${dur}` : ''} — ${cnt ? `✅ In stock (${cnt})` : '❌ Out of stock'}` +
+      const stockTxt = isFile ? '📁 Instant File Link' : (cnt ? `✅ In stock (${cnt})` : '❌ Out of stock');
+      return `*${idx + 1}.* ${p.name} _(ID: ${p.id})_\n   💵 ${config.money(p.price)}${dur ? ` / ${dur}` : ''} — ${stockTxt}` +
         (acc ? (canPay && cnt ? ' · ⚡ Ready' : !canPay ? ` · Need +${config.money(Math.max(0, p.price - acc.balance))}` : '') : '') +
         (p.description ? '\n   ' + p.description : '');
     }).join('\n\n') +
-    `\n\nTo select & buy with your wallet: *${c.prefix}buy*\nOr directly: *${c.prefix}buy <number>*`
+    `\n\nTo select & buy with your wallet: *${c.prefix}buy*\nPaid files only: *${c.prefix}files*`
   );
 }});
 
-cmd({ name: 'buy', category: ST, cooldownMs: 200, desc: 'Select a tool to buy with your account balance (.buy or .buy 1)', run: async c => {
+cmd({ name: 'files', alias: ['paidfiles', 'buyfile'], category: ST, cooldownMs: 800, desc: 'Browse & buy paid file links with your balance', run: c => {
+  if (c.isGroup) return c.reply('🔒 Please run *.files* in private chat to buy and receive download links.');
+  const list = db.prepare("SELECT * FROM products WHERE admin_id=? AND active=1 AND item_type='file' ORDER BY id").all(c.admin.id);
+  if (!list.length) return c.reply('No paid file links are currently available.');
+  const acc = resolveCtxAccount(c);
+  if (!acc) return c.reply('❌ Could not resolve your WhatsApp phone account.');
+  c.markBuyOpen({ choices: list.map(p => ({ id: p.id, name: p.name, price: p.price })) });
+  c.reply(
+    `📁 *Paid File Links Store*\n` +
+    `📱 Account: *+${acc.phone}* · 💰 Balance: *${config.money(acc.balance)}*\n\n` +
+    list.map((p, idx) => {
+      const ready = acc.balance + 1e-9 >= p.price;
+      return `*${idx + 1}.* ${p.name} — *${config.money(p.price)}*\n   📁 Instant Link${ready ? ' · ⚡ Ready with Wallet' : ` · Need +${config.money(Math.max(0, p.price - acc.balance))}`}`;
+    }).join('\n\n') +
+    `\n\n👉 *Reply with number (1-${list.length})* to unlock & pay from your balance.\nReply *0* to cancel.`
+  );
+}});
+
+cmd({ name: 'buy', category: ST, cooldownMs: 200, desc: 'Select a tool or file to buy with your account balance (.buy or .buy 1)', run: async c => {
   if (c.isGroup) return c.reply('🔒 Please run *.buy* in private chat so your account balance and tool credentials stay private.');
   const acc = resolveCtxAccount(c);
   if (!acc) return c.reply('❌ Could not resolve your WhatsApp phone account.');
 
   const list = db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id);
-  if (!list.length) return c.reply('No tools are currently available in the store.');
+  if (!list.length) return c.reply('No tools or files are currently available in the store.');
 
   const firstArg = String(c.args[0] || '').trim();
   if (!firstArg) {
     c.markBuyOpen({ choices: list.map(p => ({ id: p.id, name: p.name, price: p.price })) });
     return c.reply(
-      `🛒 *Select a Tool to Buy*\n` +
+      `🛒 *Select a Tool or File to Buy*\n` +
       `📱 Account: *+${acc.phone}* · 💰 Balance: *${config.money(acc.balance)}*\n\n` +
       list.map((p, idx) => {
-        const dur = D.fmtDuration(p.days, p.hours);
-        const cnt = D.stockCount(p.id);
+        const isFile = p.item_type === 'file';
+        const dur = isFile ? 'File Link' : D.fmtDuration(p.days, p.hours);
+        const cnt = isFile ? 1 : D.stockCount(p.id);
         const ready = cnt > 0 && acc.balance + 1e-9 >= p.price;
-        return `*${idx + 1}.* ${p.name}${dur ? ` (${dur})` : ''} — *${config.money(p.price)}*\n   ${cnt ? `✅ Stock: ${cnt}` : '❌ Out of stock'}${ready ? ' · ⚡ Instant Wallet Buy' : ''}`;
+        const stTxt = isFile ? '📁 File Link' : (cnt ? `✅ Stock: ${cnt}` : '❌ Out of stock');
+        return `*${idx + 1}.* ${p.name}${dur ? ` (${dur})` : ''} — *${config.money(p.price)}*\n   ${stTxt}${ready ? ' · ⚡ Instant Wallet Buy' : ''}`;
       }).join('\n\n') +
-      `\n\n👉 *Reply with tool number (1-${list.length})* to pay from your balance and receive username/password.\nReply *0* to cancel.`
+      `\n\n👉 *Reply with number (1-${list.length})* to pay from your balance and receive credentials or download link.\nReply *0* to cancel.`
     );
   }
 
@@ -173,7 +210,7 @@ cmd({ name: 'buy', category: ST, cooldownMs: 200, desc: 'Select a tool to buy wi
     return c.reply(`❌ ${res.err || 'Could not complete wallet purchase.'}`);
   }
 
-  if (!D.stockCount(p.id)) return c.reply('😔 This tool is currently out of stock.');
+  if (p.item_type !== 'file' && !D.stockCount(p.id)) return c.reply('😔 This tool is currently out of stock.');
   if (!m.length) return c.reply('No external payment method is configured yet. Use your wallet balance or contact the owner.');
   if (db.prepare("SELECT COUNT(*) n FROM orders WHERE admin_id=? AND chat_jid=? AND status IN ('pending','review') AND created>?").get(c.admin.id, c.from, Date.now() - 86400000).n >= 3) {
     return c.reply(`You already have 3 pending orders. Please complete or check them first (${c.prefix}myorders).`);
@@ -391,6 +428,54 @@ cmd({ name: 'subbal', alias: ['deduct', 'cutbal'], category: ST, owner: true, co
     `➖ Deducted: *-${config.money(amount)}*\n` +
     `💰 New Balance: *${config.money(res.account.balance)}*\n` +
     `🆔 Ref: \`${res.txn.id}\``
+  );
+}});
+
+cmd({ name: 'addfile', alias: ['addpaidfile', 'addfilelink'], category: ST, owner: true, cooldownMs: 200, desc: 'Quick App command to add a paid file link: .addfile Title | URL | Price/Group | [Pass]', run: c => {
+  const groups = D.listPriceGroups(c.admin.id);
+  const raw = String(c.rawBody || '').trim();
+  if (!raw) {
+    const grpLines = groups.length
+      ? groups.map((g, i) => `  *${i + 1}.* ${g.name} — *${config.money(g.price)}*`).join('\n')
+      : '  _No preset price groups yet (enter numeric price directly or create groups in Tools -> Add File Links)_';
+    return c.reply(
+      `📱 *Add Paid File Link App*\n\n` +
+      `🏷 *Saved Price Groups:*\n${grpLines}\n\n` +
+      `Send in one line:\n` +
+      `*${c.prefix}addfile Title | Download URL | Price or Group# | [Password]*\n\n` +
+      `Example:\n` +
+      `${c.prefix}addfile Samsung A12 FRP | https://www.mediafire.com/file/... | ${groups.length ? '1' : '2.00'} | pass123`
+    );
+  }
+  const parts = raw.split('|').map(s => s.trim());
+  const title = parts[0] || '';
+  const url = parts[1] || '';
+  const priceArg = parts[2] || '';
+  const filePass = parts[3] || '';
+  if (!title || !/^https?:\/\/\S+/i.test(url)) {
+    return c.reply(`Usage: *${c.prefix}addfile File Name | https://link | PriceOrGroup# | [Optional Password]*`);
+  }
+  let price = 0, groupId = 0, groupLabel = '';
+  const idxNum = Math.floor(+priceArg);
+  if (idxNum >= 1 && idxNum <= groups.length && !priceArg.includes('.')) {
+    const grp = groups[idxNum - 1];
+    price = grp.price; groupId = grp.id; groupLabel = ` (${grp.name})`;
+  } else {
+    const byName = groups.find(g => g.name.toLowerCase() === priceArg.toLowerCase());
+    if (byName) { price = byName.price; groupId = byName.id; groupLabel = ` (${byName.name})`; }
+    else price = D.roundMoney(priceArg);
+  }
+  if (!(price > 0)) {
+    return c.reply(`❌ Invalid price/group "${priceArg}". Specify a positive price (e.g. 2.5) or Price Group number (1-${groups.length}).`);
+  }
+  const info = db.prepare(
+    "INSERT INTO products(admin_id,name,description,price,days,hours,item_type,file_url,file_password,price_group_id) VALUES(?,?,?,?,0,0,'file',?,?,?)"
+  ).run(c.admin.id, title.slice(0, 80), '', price, url.slice(0, 1000), filePass.slice(0, 100), groupId);
+  c.reply(
+    `✅ *Paid File Added (#${info.lastInsertRowid})*\n` +
+    `📁 ${title}\n💵 Price: *${config.money(price)}*${groupLabel}\n🔗 ${url}` +
+    (filePass ? `\n🔑 Pass: \`${filePass}\`` : '') +
+    `\n\nCustomers can buy it via *${c.prefix}files* or *${c.prefix}buy* and price will auto-deduct from their wallet.`
   );
 }});
 
