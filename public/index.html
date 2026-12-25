@@ -607,7 +607,7 @@ const val=id=>{const e=document.getElementById(id);return e?e.value:''};
 const initials=s=>String(s||'IK').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2)||'IK';
 
 let me=null,pubCfg={allowSignup:true,defaultSignupDays:0,version:'2.2.0'},authTab='login',timers={},waMode='qr',waPrefix='1',waKey='',waTick=null,botSec='all';
-let currentRelease=null,dismissedBuildId='',updateTimer=null,updateModalOpen=false;
+let currentRelease=null,dismissedBuildId=localStorage.getItem('ikp_dismissed_build')||'',appliedBuildId=localStorage.getItem('ikp_applied_build')||'',updateTimer=null,updateModalOpen=false,lastUpdateChk=0;
 
 /* ---------- Theme Engine ---------- */
 function currentSkin(){
@@ -633,6 +633,10 @@ function syncReleaseOnBoot(rel){
   if(!rel)return;
   const first=!currentRelease;
   currentRelease=rel;
+  if(rel.buildId){
+    appliedBuildId=rel.buildId;
+    localStorage.setItem('ikp_applied_build',rel.buildId);
+  }
   const hasCustom=localStorage.getItem('ikp_skin_custom')==='1';
   if(first&&!hasCustom&&rel.theme&&SKIN_MAP[rel.theme]){
     applySkin(rel.theme,true);
@@ -680,6 +684,7 @@ function openThemeModal(){
         const chosen=currentSkin();
         const r=await api('/super/theme','POST',{theme:chosen,title:val('tmt'),notes:val('tmn'),pushUpdate:true});
         currentRelease=r.release;
+        if(r.release?.buildId){appliedBuildId=r.release.buildId;localStorage.setItem('ikp_applied_build',r.release.buildId);}
         toast('Published! Connected users will get the Apply Now popup.');
       })}]:[]),
       {label:'Done',cls:isSup?'':'pri'},
@@ -729,7 +734,13 @@ function showUpdatePopup(next,isPreview=false){
   </div>`;
   document.body.appendChild(el);
   const close=()=>{el.remove();updateModalOpen=false};
-  $('#updLater',el).onclick=()=>{if(!isPreview)dismissedBuildId=next.buildId;close()};
+  $('#updLater',el).onclick=()=>{
+    if(!isPreview&&next?.buildId){
+      dismissedBuildId=next.buildId;
+      localStorage.setItem('ikp_dismissed_build',next.buildId);
+    }
+    close();
+  };
   $('#updApply',el).onclick=()=>runUpdateInstaller(el,next,isPreview,close);
 }
 
@@ -783,6 +794,10 @@ async function runUpdateInstaller(el,next,isPreview,close){
   setPct(100);mark(3,'done',true);
   await wait(360);
 
+  if(!isPreview&&next?.buildId){
+    appliedBuildId=next.buildId;
+    localStorage.setItem('ikp_applied_build',next.buildId);
+  }
   if(needsReload){
     location.replace(location.pathname+'?v='+encodeURIComponent(next.buildId)+location.hash);
     return;
@@ -793,24 +808,30 @@ async function runUpdateInstaller(el,next,isPreview,close){
   if(me)render();
 }
 
-async function checkForPanelUpdate(){
+async function checkForPanelUpdate(force=false){
   if(updateModalOpen)return;
+  const nowTs=Date.now();
+  if(!force&&nowTs-lastUpdateChk<10000)return;
+  lastUpdateChk=nowTs;
   try{
-    const r=await fetch('/api/public/version?t='+Date.now(),{cache:'no-store'});
+    const r=await fetch('/api/public/version?t='+nowTs,{cache:'no-store'});
     if(!r.ok)return;
     const next=await r.json();
     if(!currentRelease){syncReleaseOnBoot(next);return;}
-    if(next.buildId&&next.buildId!==currentRelease.buildId&&next.buildId!==dismissedBuildId){
-      showUpdatePopup(next,false);
+    if(!next.buildId||next.buildId===currentRelease.buildId)return;
+    if(next.buildId===dismissedBuildId||next.buildId===appliedBuildId){
+      currentRelease=next;
+      return;
     }
+    showUpdatePopup(next,false);
   }catch{}
 }
 function startUpdateWatcher(){
   clearInterval(updateTimer);
-  updateTimer=setInterval(checkForPanelUpdate,15000);
+  updateTimer=setInterval(()=>checkForPanelUpdate(true),30000);
 }
-window.addEventListener('focus',()=>checkForPanelUpdate());
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkForPanelUpdate()});
+window.addEventListener('focus',()=>checkForPanelUpdate(false));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkForPanelUpdate(false)});
 
 /* ---------- helpers ---------- */
 function toast(t,type='ok'){const e=document.createElement('div');e.className='toast '+(type==='err'?'err':'');e.innerHTML=(type==='err'?ic('alert',16):ic('check',16))+'<span>'+esc(t)+'</span>';$('#toasts').appendChild(e);setTimeout(()=>e.remove(),3400)}
@@ -910,37 +931,37 @@ function navItems(){
   if(me.role==='super')return [
     ['home','Dashboard','home','Home','Overview'],
     ['admins','Users & Resellers','users','Users','Administration'],
+    ['wallets','Clients & Wallets','wallet','Clients','Bot & Store'],
     ['history','Activity & Traffic','clock','History','Overview'],
     ['commands','Bot Studio','cmd','Bot App','Bot & Store'],
     ['learn','Learning Hub','book','Learn','Bot & Store'],
     ['links','Links','link','Links','Bot & Store'],
     ['products','Tools & Stock','box','Tools','Bot & Store'],
     ['orders','Orders','receipt','Orders','Bot & Store'],
-    ['wallets','Customer Wallets','wallet','Wallets','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
     ['plans','Plans','layers','Plans','Administration'],
   ];
   if(me.role==='admin')return [
     ['home','Dashboard','home','Home','Overview'],
-    ['resellers','My Resellers','users','Resellers','Administration'],
+    ['resellers','Users & Resellers','users','Users','Administration'],
+    ['wallets','Clients & Wallets','wallet','Clients','Bot & Store'],
     ['commands','Bot Studio','cmd','Bot App','Bot & Store'],
     ['learn','Learning Hub','book','Learn','Bot & Store'],
     ['links','Links','link','Links','Bot & Store'],
     ['history','Bot Activity','clock','History','Overview'],
     ['products','Tools & Stock','box','Tools','Bot & Store'],
     ['orders','Orders','receipt','Orders','Bot & Store'],
-    ['wallets','Customer Wallets','wallet','Wallets','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
   ];
   return [
     ['home','Dashboard','home','Home','Overview'],
+    ['wallets','Clients & Wallets','wallet','Clients','Bot & Store'],
     ['commands','Bot Studio','cmd','Bot App','Bot & Store'],
     ['learn','Learning Hub','book','Learn','Bot & Store'],
     ['links','Links','link','Links','Bot & Store'],
     ['history','Bot Activity','clock','History','Overview'],
     ['products','Tools & Stock','box','Tools','Bot & Store'],
     ['orders','Orders','receipt','Orders','Bot & Store'],
-    ['wallets','Customer Wallets','wallet','Wallets','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
   ];
 }
@@ -1236,6 +1257,7 @@ async function vHome(){
     $('#pubGo').onclick=()=>run(async()=>{
       const r=await api('/super/theme','POST',{theme:chosenSkin,title:val('put'),notes:val('pun'),pushUpdate:true});
       currentRelease=r.release;
+      if(r.release?.buildId){appliedBuildId=r.release.buildId;localStorage.setItem('ikp_applied_build',r.release.buildId);}
       localStorage.removeItem('ikp_skin_custom');
       applySkin(r.release.theme,true);
       toast('Published! All open user panels will show Apply Now popup.');
@@ -1360,10 +1382,10 @@ async function vAdmins(){
     $('#ulist').innerHTML=list.length?`<div class="pgrid">${list.map(x=>accountCard(x,pl,vAdmins,'/super/admins',true)).join('')}</div>`:`<div class="card">${empty('users','No matching accounts','Try changing filters or add a new reseller / user.')}</div>`;
     bindAccountActions(pl,vAdmins,'/super/admins',true);
   };
-  main(`<div class="pagehead"><div><h1>Users & Resellers (${all.length})</h1><span class="pagehead-sub">Manage resellers, self-registered users, bot sessions & history.</span></div><button class="btn pri" id="na">${ic('plus',17)} Add Reseller / User</button></div>
+  main(`<div class="pagehead"><div><h1>Users &amp; Resellers (${all.length})</h1><span class="pagehead-sub">Registered panel users, resellers, free/paid status &amp; bot sessions.</span></div><button class="btn pri" id="na">${ic('plus',17)} Add Reseller / User</button></div>
   <div class="card" style="padding:16px">
     <div class="searchwrap">${ic('search',16)}<input class="inp" id="us" placeholder="Search by name, @username, or phone…" value="${esc(usearch)}"></div>
-    <div class="chips" style="margin-bottom:0">${[['all',`All (${all.length})`],['user',`Users (${all.filter(x=>x.role==='user').length})`],['reseller',`Resellers (${all.filter(x=>['admin','reseller'].includes(x.role)).length})`],['wa',`Connected (${all.filter(x=>x.wa?.state==='connected').length})`],['bad',`Suspended/Expired (${all.filter(x=>!x.running).length})`]].map(c=>`<button type="button" class="chip ${ufilter===c[0]?'on':''}" data-uf="${c[0]}">${c[1]}</button>`).join('')}</div>
+    <div class="chips" style="margin-bottom:0">${[['all',`All (${all.length})`],['user',`Registered Users (${all.filter(x=>x.role==='user').length})`],['reseller',`Resellers (${all.filter(x=>['admin','reseller'].includes(x.role)).length})`],['wa',`Connected (${all.filter(x=>x.wa?.state==='connected').length})`],['bad',`Free/Expired (${all.filter(x=>!x.running).length})`]].map(c=>`<button type="button" class="chip ${ufilter===c[0]?'on':''}" data-uf="${c[0]}">${c[1]}</button>`).join('')}</div>
   </div>
   <div id="ulist"></div>`);
   $('#na').onclick=()=>{modal({title:'Add Reseller / User',html:`<div class="grid2"><label class="field"><span>Full Name</span><input id="an"></label><label class="field"><span>WhatsApp No. (optional)</span><input id="aph" inputmode="numeric" placeholder="15551234567"></label></div>
@@ -1423,7 +1445,7 @@ async function vWallets(){
       }}],
     });
   };
-  main(`<div class="pagehead"><div><h1>Customer Number Wallets (${list.length})</h1><span class="pagehead-sub">Every WhatsApp number gets its own wallet. Add payment per number for instant <code>.buy</code> checkout.</span></div></div>${subBanner()}
+  main(`<div class="pagehead"><div><h1>WhatsApp Clients &amp; Wallets (${list.length})</h1><span class="pagehead-sub">WhatsApp numbers that message your bot appear here automatically as Clients with their wallet balance &amp; orders.</span></div></div>${subBanner()}
   <div class="kpis">
     <div class="kpi"><div class="kpi-top"><span class="kpi-ic">${ic('users',18)}</span><span class="badge ok">${d.activeCount||0} active</span></div><div class="v tnum">${list.length}</div><div class="l">Customer Numbers</div></div>
     <div class="kpi"><div class="kpi-top"><span class="kpi-ic">${ic('wallet',18)}</span></div><div class="v tnum">${money(d.totalBalance||0)}</div><div class="l">Total Balance Held</div></div>
