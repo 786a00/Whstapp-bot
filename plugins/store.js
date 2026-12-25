@@ -24,32 +24,161 @@ function methods(a) {
   return m;
 }
 
-cmd({ name: 'store', alias: ['tools', 'rent'], category: ST, desc: 'Browse available tools & pricing', run: c => {
-  const list = db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id);
-  if (!list.length) return c.reply('No tools are currently available in the store.');
+function resolveCtxAccount(c, targetInput = '') {
+  if (targetInput && c.isOwner) {
+    const p = D.normPhone(targetInput);
+    if (!p) return null;
+    return D.ensureCustomerAccount(c.admin.id, { phone: p })?.account || null;
+  }
+  if (c.customerAcc) return D.getCustomerAccount(c.admin.id, c.customerAcc.phone) || c.customerAcc;
+  const phone = c.customerPhone || D.normPhone(c.senderAlt) || D.normPhone(c.sender) || D.normPhone(c.from);
+  const lid = c.customerLid || '';
+  return D.ensureCustomerAccount(c.admin.id, { phone, lid, label: c.m?.pushName || '' })?.account || null;
+}
+
+function walletReceiptText(res) {
+  const { o, p, s, account, balanceBefore, balanceAfter } = res;
+  const dur = D.fmtDuration(p?.days, p?.hours);
+  const exp = o?.expires_at ? new Date(o.expires_at).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : '';
+  return (
+    `✅ *Tool Purchased & Delivered!*\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `🆔 Order: *${o.id}*\n` +
+    `📦 Tool: *${p?.name || 'Tool'}*\n\n` +
+    `👤 *Username:* \`${s?.username || '-'}\`\n` +
+    `🔑 *Password:* \`${s?.password || '-'}\`` +
+    (dur ? `\n\n⏳ *Validity:* ${dur}` : '') +
+    (exp ? `\n⏰ *Expires:* ${exp}` : '') +
+    `\n\n💳 *Wallet Receipt (+${account.phone})*\n` +
+    `• Previous Balance: ${config.money(balanceBefore)}\n` +
+    `• Deducted: *-${config.money(p.price)}*\n` +
+    `• *Remaining Balance: ${config.money(balanceAfter)}*\n\n` +
+    `Thank you! 🙏`
+  );
+}
+
+cmd({ name: 'balance', alias: ['bal', 'wallet', 'account'], category: ST, cooldownMs: 1000, desc: 'Check your per-number wallet & current balance', run: c => {
+  if (c.isGroup && !(c.isOwner && c.args[0])) {
+    return c.reply(`🔒 Run *${c.prefix}balance* in private chat to view your account wallet.`);
+  }
+  const acc = resolveCtxAccount(c, c.args[0]);
+  if (!acc) return c.reply('❌ Could not find or create a phone account.');
+  const txns = D.listWalletTxns(c.admin.id, { customerId: acc.id, limit: 5 });
+  const txLines = txns.length
+    ? '\n\n📜 *Recent Activity:*\n' + txns.map(t =>
+        `• ${t.amount >= 0 ? `+${config.money(t.amount)}` : `-${config.money(Math.abs(t.amount))}`} — ${t.note || t.type} (Bal: ${config.money(t.balance_after)})`
+      ).join('\n')
+    : '';
   c.reply(
-    '🛒 *Available Tools*\n\n' +
-    list.map(p => {
-      const dur = D.fmtDuration(p.days, p.hours);
-      return `*${p.id}.* ${p.name}\n   💵 ${config.money(p.price)}${dur ? ` / ${dur}` : ''} — ${D.stockCount(p.id) ? '✅ In stock' : '❌ Out of stock'}` +
-        (p.description ? '\n   ' + p.description : '');
-    }).join('\n\n') +
-    `\n\nTo purchase: *${c.prefix}buy <number>*`
+    `💳 *Customer Wallet Account*\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `📱 Account Number: *+${acc.phone}*\n` +
+    `💰 *Current Balance: ${config.money(acc.balance)}*\n` +
+    `➕ Total Added: ${config.money(acc.total_added)}\n` +
+    `🛒 Total Spent: ${config.money(acc.total_spent)}\n` +
+    `📦 Orders: *${acc.orders_count || 0}* · Status: ${acc.active ? '✅ Active' : '⛔ Suspended'}` +
+    txLines +
+    `\n\n🛒 Select & buy a tool: *${c.prefix}buy*\n📋 View catalog: *${c.prefix}store*`
   );
 }});
 
-cmd({ name: 'buy', category: ST, desc: 'Buy a tool: .buy 1', run: async c => {
-  if (c.isGroup) return c.reply('🔒 Please purchase in private chat so your account credentials stay private.');
-  const p = D.product(+c.args[0]);
-  if (!p || p.admin_id !== c.admin.id || !p.active) return c.reply(`Tool not found. Browse available tools with ${c.prefix}store`);
-  if (!D.stockCount(p.id)) return c.reply('😔 This tool is currently out of stock.');
+cmd({ name: 'store', alias: ['tools', 'rent'], category: ST, cooldownMs: 1000, desc: 'Browse available tools & pricing', run: c => {
+  const list = db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id);
+  if (!list.length) return c.reply('No tools are currently available in the store.');
+  const acc = !c.isGroup ? resolveCtxAccount(c) : null;
+  const header = acc
+    ? `🛒 *Available Tools*\n💳 *Your Account (+${acc.phone}) Balance:* *${config.money(acc.balance)}*\n\n`
+    : '🛒 *Available Tools*\n\n';
+  c.reply(
+    header +
+    list.map((p, idx) => {
+      const dur = D.fmtDuration(p.days, p.hours);
+      const cnt = D.stockCount(p.id);
+      const canPay = acc && acc.balance + 1e-9 >= p.price;
+      return `*${idx + 1}.* ${p.name} _(ID: ${p.id})_\n   💵 ${config.money(p.price)}${dur ? ` / ${dur}` : ''} — ${cnt ? `✅ In stock (${cnt})` : '❌ Out of stock'}` +
+        (acc ? (canPay && cnt ? ' · ⚡ Ready' : !canPay ? ` · Need +${config.money(Math.max(0, p.price - acc.balance))}` : '') : '') +
+        (p.description ? '\n   ' + p.description : '');
+    }).join('\n\n') +
+    `\n\nTo select & buy with your wallet: *${c.prefix}buy*\nOr directly: *${c.prefix}buy <number>*`
+  );
+}});
+
+cmd({ name: 'buy', category: ST, cooldownMs: 200, desc: 'Select a tool to buy with your account balance (.buy or .buy 1)', run: async c => {
+  if (c.isGroup) return c.reply('🔒 Please run *.buy* in private chat so your account balance and tool credentials stay private.');
+  const acc = resolveCtxAccount(c);
+  if (!acc) return c.reply('❌ Could not resolve your WhatsApp phone account.');
+
+  const list = db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id);
+  if (!list.length) return c.reply('No tools are currently available in the store.');
+
+  const firstArg = String(c.args[0] || '').trim();
+  if (!firstArg) {
+    c.markBuyOpen({ choices: list.map(p => ({ id: p.id, name: p.name, price: p.price })) });
+    return c.reply(
+      `🛒 *Select a Tool to Buy*\n` +
+      `📱 Account: *+${acc.phone}* · 💰 Balance: *${config.money(acc.balance)}*\n\n` +
+      list.map((p, idx) => {
+        const dur = D.fmtDuration(p.days, p.hours);
+        const cnt = D.stockCount(p.id);
+        const ready = cnt > 0 && acc.balance + 1e-9 >= p.price;
+        return `*${idx + 1}.* ${p.name}${dur ? ` (${dur})` : ''} — *${config.money(p.price)}*\n   ${cnt ? `✅ Stock: ${cnt}` : '❌ Out of stock'}${ready ? ' · ⚡ Instant Wallet Buy' : ''}`;
+      }).join('\n\n') +
+      `\n\n👉 *Reply with tool number (1-${list.length})* to pay from your balance and receive username/password.\nReply *0* to cancel.`
+    );
+  }
+
+  let p = null;
+  if (firstArg.startsWith('#id:')) {
+    const pid = +firstArg.slice(4);
+    p = list.find(x => x.id === pid) || null;
+  } else {
+    const n = Math.floor(+firstArg);
+    if (n > 0) p = list.find(x => x.id === n) || list[n - 1] || null;
+  }
+  if (!p) return c.reply(`Tool not found. Run *${c.prefix}buy* to view numbered tools.`);
+
+  const reqMethod = (c.args[1] || '').toLowerCase();
   const m = methods(c.admin);
-  if (!m.length) return c.reply('No payment method is configured yet. Please contact the owner.');
+
+  if (!reqMethod || reqMethod === 'wallet') {
+    const res = D.buyWithWalletTx({
+      adminId: c.admin.id,
+      phone: acc.phone,
+      lid: acc.lid,
+      chatJid: c.from,
+      productId: p.id,
+      label: c.m?.pushName || '',
+      actor: '+' + acc.phone,
+    });
+    if (res.ok) {
+      await c.reply(walletReceiptText(res));
+      await pay.notifySoldGroups(c.admin, res.o, res.p, res.s).catch(() => {});
+      return;
+    }
+    if (res.suspended) return c.reply(`⛔ ${res.err}`);
+    if (res.nostock) {
+      return c.reply(`😔 *${p.name}* is currently out of stock.\n💰 Your balance (*${config.money(res.account.balance)}*) was NOT deducted.`);
+    }
+    if (res.insufficient) {
+      const alt = m.length ? `\n\nOr pay directly via ${m[0]}: *${c.prefix}buy ${p.id} ${m[0]}*` : '';
+      return c.reply(
+        `❌ *Insufficient Wallet Balance*\n` +
+        `📱 Account: *+${res.account.phone}*\n` +
+        `📦 Tool: *${p.name}* — *${config.money(p.price)}*\n` +
+        `💰 Current Balance: *${config.money(res.account.balance)}*\n` +
+        `➕ Amount Needed: *${config.money(res.need)}*\n\n` +
+        `Please send *${config.money(res.need)}* to the admin to add balance to *+${res.account.phone}*.${alt}`
+      );
+    }
+    return c.reply(`❌ ${res.err || 'Could not complete wallet purchase.'}`);
+  }
+
+  if (!D.stockCount(p.id)) return c.reply('😔 This tool is currently out of stock.');
+  if (!m.length) return c.reply('No external payment method is configured yet. Use your wallet balance or contact the owner.');
   if (db.prepare("SELECT COUNT(*) n FROM orders WHERE admin_id=? AND chat_jid=? AND status IN ('pending','review') AND created>?").get(c.admin.id, c.from, Date.now() - 86400000).n >= 3) {
     return c.reply(`You already have 3 pending orders. Please complete or check them first (${c.prefix}myorders).`);
   }
 
-  const reqMethod = (c.args[1] || '').toLowerCase();
   const provider = m.includes(reqMethod) ? reqMethod : m[0];
   const o = D.createOrder({ admin_id: c.admin.id, product_id: p.id, chat_jid: c.from, amount: p.price, provider });
 
@@ -191,4 +320,95 @@ cmd({ name: 'addstock', category: ST, owner: true, desc: '.addstock <toolNo> use
   if (!p || p.admin_id !== c.admin.id || i < 1) return c.reply(`${c.prefix}addstock 1 username:password`);
   db.prepare('INSERT INTO stock(product_id,username,password,created) VALUES(?,?,?,?)').run(p.id, line.slice(0, i).trim(), line.slice(i + 1).trim(), Date.now());
   c.reply(`✅ ${p.name} stock: ${D.stockCount(p.id)}`);
+}});
+
+function parseTargetAndAmount(c) {
+  const mentioned = c.mentioned?.[0] || '';
+  let phone = '';
+  let amountArgIdx = 1;
+  if (mentioned && String(c.args[0] || '').startsWith('@')) {
+    phone = D.normPhone(mentioned);
+  } else {
+    phone = D.normPhone(c.args[0]);
+  }
+  const amount = Number(c.args[amountArgIdx]);
+  const note = c.args.slice(amountArgIdx + 1).join(' ').trim();
+  return { phone, amount, note };
+}
+
+cmd({ name: 'addbal', alias: ['addpay', 'addcredit', 'topup'], category: ST, owner: true, cooldownMs: 200, desc: 'Add payment balance to a phone: .addbal <number> <amount> [note]', run: async c => {
+  const { phone, amount, note } = parseTargetAndAmount(c);
+  if (!phone || !Number.isFinite(amount) || amount <= 0) {
+    return c.reply(`Usage: *${c.prefix}addbal 923001234567 10* [optional note]\nOr mention a user: *${c.prefix}addbal @user 10*`);
+  }
+  const res = D.adjustCustomerBalance({
+    adminId: c.admin.id,
+    phone,
+    amount,
+    mode: 'add',
+    note: note || 'WhatsApp admin top-up',
+    actor: '@' + (c.admin.username || 'owner'),
+  });
+  if (res.error) return c.reply('❌ ' + res.error);
+  await c.reply(
+    `✅ *Balance Added!*\n` +
+    `📱 Account: *+${res.account.phone}*${res.created ? ' _(New Account Created)_' : ''}\n` +
+    `➕ Credited: *+${config.money(amount)}*\n` +
+    `💰 New Balance: *${config.money(res.account.balance)}*\n` +
+    `🆔 Ref: \`${res.txn.id}\``
+  );
+  const targetJid = res.account.phone + '@s.whatsapp.net';
+  if (targetJid !== c.from) {
+    await pay.send(c.admin, targetJid,
+      `💳 *Payment Added to Your Account!*\n` +
+      `━━━━━━━━━━━━━━━━━━\n` +
+      `📱 Account: *+${res.account.phone}*\n` +
+      `➕ Added: *+${config.money(amount)}*\n` +
+      `💰 *Current Balance: ${config.money(res.account.balance)}*\n` +
+      `🆔 Ref: \`${res.txn.id}\`\n\n` +
+      `Use *${c.prefix}buy* in private chat to select a tool and purchase instantly.`
+    ).catch(() => {});
+  }
+}});
+
+cmd({ name: 'subbal', alias: ['deduct', 'cutbal'], category: ST, owner: true, cooldownMs: 200, desc: 'Deduct payment balance from a phone: .subbal <number> <amount> [note]', run: async c => {
+  const { phone, amount, note } = parseTargetAndAmount(c);
+  if (!phone || !Number.isFinite(amount) || amount <= 0) {
+    return c.reply(`Usage: *${c.prefix}subbal 923001234567 5* [optional note]`);
+  }
+  const res = D.adjustCustomerBalance({
+    adminId: c.admin.id,
+    phone,
+    amount,
+    mode: 'deduct',
+    note: note || 'WhatsApp admin deduction',
+    actor: '@' + (c.admin.username || 'owner'),
+  });
+  if (res.error) return c.reply('❌ ' + res.error);
+  await c.reply(
+    `✅ *Balance Deducted!*\n` +
+    `📱 Account: *+${res.account.phone}*\n` +
+    `➖ Deducted: *-${config.money(amount)}*\n` +
+    `💰 New Balance: *${config.money(res.account.balance)}*\n` +
+    `🆔 Ref: \`${res.txn.id}\``
+  );
+}});
+
+cmd({ name: 'wallets', alias: ['accounts', 'balances', 'customers'], category: ST, owner: true, cooldownMs: 800, desc: 'List customer phone accounts & balances', run: c => {
+  const q = c.args.join(' ').trim();
+  const rows = D.listCustomerAccounts(c.admin.id, { q, limit: 200 });
+  if (!rows.length) {
+    return c.reply(`No customer phone accounts found yet.\nCustomers are created automatically when they message the bot, or add one with *${c.prefix}addbal 923001234567 10*`);
+  }
+  const totalBal = rows.reduce((s, r) => s + (Number(r.balance) || 0), 0);
+  const shown = rows.slice(0, 25);
+  c.reply(
+    `👥 *Customer Accounts (${rows.length})*\n` +
+    `💰 Total Balance Held: *${config.money(totalBal)}*\n\n` +
+    shown.map((r, i) =>
+      `${i + 1}. *+${r.phone}*${r.label ? ` (${r.label})` : ''} ${r.active ? '✅' : '⛔'}\n   💰 *${config.money(r.balance)}* · 🛒 ${r.orders_count || 0} orders`
+    ).join('\n') +
+    (rows.length > 25 ? `\n\n_Showing top 25 of ${rows.length}. Filter with ${c.prefix}wallets <digits>_` : '') +
+    `\n\nTop-up: *${c.prefix}addbal <number> <amount>*`
+  );
 }});

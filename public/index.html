@@ -896,6 +896,7 @@ function navItems(){
     ['learn','Learning Hub','book','Learn','Bot & Store'],
     ['products','Tools & Stock','box','Tools','Bot & Store'],
     ['orders','Orders','receipt','Orders','Bot & Store'],
+    ['wallets','Customer Wallets','wallet','Wallets','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
     ['plans','Plans','layers','Plans','Administration'],
   ];
@@ -907,6 +908,7 @@ function navItems(){
     ['history','Bot Activity','clock','History','Overview'],
     ['products','Tools & Stock','box','Tools','Bot & Store'],
     ['orders','Orders','receipt','Orders','Bot & Store'],
+    ['wallets','Customer Wallets','wallet','Wallets','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
   ];
   return [
@@ -916,6 +918,7 @@ function navItems(){
     ['history','Bot Activity','clock','History','Overview'],
     ['products','Tools & Stock','box','Tools','Bot & Store'],
     ['orders','Orders','receipt','Orders','Bot & Store'],
+    ['wallets','Customer Wallets','wallet','Wallets','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
   ];
 }
@@ -983,7 +986,7 @@ function shell(){
   startUpdateWatcher();
 }
 function setPill(s){const p=$('#wpill');if(!p)return;const isCooldown=s.state==='connected'&&(s.restrictedUntil||0)>Date.now();const m=isCooldown?['warn','Cooldown']:({connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting'],replaced:['bad','Conflict'],restricted:['bad','Restricted'],expired:['bad','Expired'],loggedout:['bad','Logged out']}[s.state]||['bad','Not linked']);p.className='pill '+m[0];const t=p.lastChild?.lastChild;if(t)t.textContent=m[1];else if(p.lastChild)p.lastChild.textContent=m[1];}
-const views={home:vHome,products:vProducts,orders:vOrders,commands:vCommands,learn:vLearn,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans};
+const views={home:vHome,products:vProducts,orders:vOrders,wallets:vWallets,commands:vCommands,learn:vLearn,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans};
 function render(){
   const items=navItems();
   const r=(location.hash.replace('#/','')||'home'),cur=items.find(i=>i[0]===r)||items[0],ok=cur[0];
@@ -1297,6 +1300,96 @@ async function vOrders(){
   main(`<div class="pagehead"><div><h1>Orders (${all.length})</h1><span class="pagehead-sub">Approve manual payments, verify Binance API orders & track deliveries.</span></div></div>${subBanner()}<div class="chips">${[['all',`All (${all.length})`],['need',`Needs action (${all.filter(o=>['review','paid'].includes(o.status)).length})`],['done',`Delivered (${all.filter(o=>o.status==='delivered').length})`]].map(c=>`<button class="chip ${ofilter===c[0]?'on':''}" data-f="${c[0]}">${c[1]}</button>`).join('')}</div>
   <div class="card"><div class="list">${f.map(o=>orderRow(o,true)).join('')||empty('receipt','Nothing here','Orders will show up when customers start buying.')}</div></div>`);
   $$('[data-f]').forEach(b=>b.onclick=()=>{ofilter=b.dataset.f;vOrders()});bindOrders(vOrders);
+}
+let wSearch='';
+async function vWallets(){
+  const d=await api('/customers'+(wSearch?'?q='+encodeURIComponent(wSearch):''));
+  const list=d.customers||[];
+  const txns=d.txns||[];
+  const openAdjustModal=(phone,label,defaultMode)=>{
+    modal({
+      title:`${defaultMode==='deduct'?'Deduct':'Add'} Balance · +${esc(phone)}`,
+      html:`${label?`<p class="mut" style="font-size:12.5px;margin:0 0 10px">Customer: <b>${esc(label)}</b></p>`:''}
+      <div class="grid2"><label class="field"><span>Mode</span><select id="wmm"><option value="add" ${defaultMode!=='deduct'?'selected':''}>Add Payment (+)</option><option value="deduct" ${defaultMode==='deduct'?'selected':''}>Deduct (-)</option></select></label>
+      <label class="field"><span>Amount (${esc(me?.currency||'USD')})</span><input id="wma" type="number" step="any" min="0.01" inputmode="decimal" placeholder="10"></label></div>
+      <label class="field"><span>Note (optional)</span><input id="wmn" maxlength="140" placeholder="e.g. EasyPaisa / Binance / Cash"></label>
+      <label class="field" style="display:flex;align-items:center;gap:8px;margin-bottom:0"><input type="checkbox" id="wmnt" checked><span>Notify customer on WhatsApp (+${esc(phone)})</span></label>`,
+      actions:[{label:'Cancel'},{label:'Apply Balance',cls:'pri',fn:async()=>{
+        const r=await api('/customers/balance','POST',{phone,mode:val('wmm'),amount:val('wma'),note:val('wmn'),notify:$('#wmnt').checked});
+        toast(`Balance updated: ${money(r.account.balance)}${r.notified?' (notified on WA)':''}`);
+        vWallets();
+      }}],
+    });
+  };
+  main(`<div class="pagehead"><div><h1>Customer Number Wallets (${list.length})</h1><span class="pagehead-sub">Every WhatsApp number gets its own wallet. Add payment per number for instant <code>.buy</code> checkout.</span></div></div>${subBanner()}
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-top"><span class="kpi-ic">${ic('users',18)}</span><span class="badge ok">${d.activeCount||0} active</span></div><div class="v tnum">${list.length}</div><div class="l">Customer Numbers</div></div>
+    <div class="kpi"><div class="kpi-top"><span class="kpi-ic">${ic('wallet',18)}</span></div><div class="v tnum">${money(d.totalBalance||0)}</div><div class="l">Total Balance Held</div></div>
+    <div class="kpi"><div class="kpi-top"><span class="kpi-ic">${ic('receipt',18)}</span></div><div class="v tnum">${money(d.totalSpent||0)}</div><div class="l">Wallet Spend</div></div>
+  </div>
+  <div class="card"><div class="ch"><div><h2>Add / Deduct Number Balance</h2><p class="sub">Enter a customer WhatsApp number (auto-creates account if new) and credit their balance. Or run <code>.addbal &lt;number&gt; &lt;amount&gt;</code> on WhatsApp.</p></div></div>
+  <div class="chips" id="wpre">${[1,5,10,20,50,100].map(v=>`<button type="button" class="chip" data-wa="${v}">${money(v)}</button>`).join('')}</div>
+  <div class="grid3">
+    <label class="field"><span>Customer WhatsApp Number *</span><input id="wph" inputmode="numeric" placeholder="e.g. 923001234567"></label>
+    <label class="field"><span>Customer Name / Label (optional)</span><input id="wlb" maxlength="80" placeholder="e.g. Ali Mobile"></label>
+    <label class="field"><span>Amount (${esc(me?.currency||'USD')}) *</span><input id="wam" type="number" step="any" min="0.01" inputmode="decimal" placeholder="10"></label>
+  </div>
+  <div class="grid2">
+    <label class="field"><span>Action</span><select id="wmd"><option value="add">Add Balance (+ Credit)</option><option value="deduct">Deduct Balance (- Debit)</option></select></label>
+    <label class="field"><span>Payment Note (optional)</span><input id="wnt" maxlength="140" placeholder="e.g. JazzCash / Binance / Cash received"></label>
+  </div>
+  <label class="field" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="wnot" checked><span>Send balance confirmation to customer on WhatsApp (if bot connected)</span></label>
+  <button class="btn pri" id="wsave">${ic('plus',16)} Update Number Balance</button></div>
+
+  <div class="card"><div class="ch"><div><h2>Customer Accounts (${list.length})</h2><p class="sub">Accounts are auto-created when numbers message your bot in DM or when you add balance above.</p></div></div>
+  <div class="searchwrap">${ic('search',16)}<input class="inp" id="ws" placeholder="Search by phone number or customer name…" value="${esc(wSearch)}"></div>
+  <div class="list">${list.map(c=>`
+    <div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
+      <div class="l" style="min-width:210px">
+        <b style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><code>+${esc(c.phone)}</code>${c.label?`<span>${esc(c.label)}</span>`:''}<span class="badge ${c.active?'ok':'bad'}">${c.active?'Active':'Suspended'}</span></b>
+        <span class="mut tnum" style="font-size:12.5px;display:block;margin-top:3px">Balance: <b style="color:var(--tx)">${money(c.balance)}</b> · Added: ${money(c.total_added)} · Spent: ${money(c.total_spent)} · Orders: ${c.orders_count||0}</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn pri sm" data-wadd="${esc(c.phone)}" data-wlbl="${esc(c.label)}">+ Add</button>
+        <button class="btn sm" data-wsub="${esc(c.phone)}" data-wlbl="${esc(c.label)}">- Deduct</button>
+        <button class="btn sm" data-wlog="${c.id}" data-wph="${esc(c.phone)}">Ledger</button>
+        <button class="btn sm" data-wtog="${c.id}" data-wact="${c.active?1:0}">${c.active?'Suspend':'Activate'}</button>
+        <button class="btn danger sm" data-wdel="${c.id}" aria-label="Delete">${ic('trash',14)}</button>
+      </div>
+    </div>`).join('')||empty('wallet','No customer accounts yet','Numbers appear here as soon as customers message your bot or you add balance above.')}</div></div>
+
+  <div class="card"><div class="ch"><div><h2>Recent Wallet Ledger (${txns.length})</h2><p class="sub">Credits, admin deductions & instant tool purchases.</p></div></div>
+  <div class="list">${txns.map(t=>`<div class="row"><div class="l"><b><code>+${esc(t.phone)}</code> · <span class="badge ${t.amount>=0?'ok':'warn'}">${t.amount>=0?'+':''}${money(t.amount)}</span></b><span class="mut" style="font-size:12.5px;display:block;margin-top:2px">${esc(t.note||t.type)}${t.ref_id?' · Ref: '+esc(t.ref_id):''} · Bal after: ${money(t.balance_after)}</span></div><span class="mut tnum" style="font-size:12px">${new Date(t.created).toLocaleString()}</span></div>`).join('')||empty('clock','No transactions yet','Wallet credits and tool purchases appear here.')}</div></div>`);
+
+  $$('#wpre [data-wa]').forEach(b=>b.onclick=()=>{$('#wam').value=b.dataset.wa;$$('#wpre [data-wa]').forEach(x=>x.classList.toggle('on',x===b))});
+  $('#wsave').onclick=()=>run(async()=>{
+    const r=await api('/customers/balance','POST',{phone:val('wph'),label:val('wlb'),amount:val('wam'),mode:val('wmd'),note:val('wnt'),notify:$('#wnot').checked});
+    toast(`+${r.account.phone} balance is now ${money(r.account.balance)}${r.notified?' (notified on WA)':''}`);
+    vWallets();
+  });
+  $('#ws').onkeydown=e=>{if(e.key==='Enter'){wSearch=$('#ws').value.trim();vWallets()}};
+  $('#ws').onchange=()=>{if($('#ws').value.trim()!==wSearch){wSearch=$('#ws').value.trim();vWallets()}};
+  $$('[data-wadd]').forEach(b=>b.onclick=()=>openAdjustModal(b.dataset.wadd,b.dataset.wlbl,'add'));
+  $$('[data-wsub]').forEach(b=>b.onclick=()=>openAdjustModal(b.dataset.wsub,b.dataset.wlbl,'deduct'));
+  $$('[data-wlog]').forEach(b=>b.onclick=()=>run(async()=>{
+    const rows=await api('/customers/txns?customerId='+b.dataset.wlog);
+    modal({
+      title:'Wallet Ledger · +'+esc(b.dataset.wph),
+      html:`<div class="list">${rows.map(t=>`<div class="row"><div class="l"><b>${t.amount>=0?'+':''}${money(t.amount)} · ${esc(t.note||t.type)}</b><span class="mut" style="font-size:12px">Bal after: ${money(t.balance_after)}${t.ref_id?' · '+esc(t.ref_id):''}</span></div><span class="mut" style="font-size:11.5px">${new Date(t.created).toLocaleString()}</span></div>`).join('')||'<p class="mut">No transactions yet.</p>'}</div>`,
+    });
+  }));
+  $$('[data-wtog]').forEach(b=>b.onclick=()=>run(async()=>{
+    await api('/customers/'+b.dataset.wtog+'/toggle','POST',{active:b.dataset.wact==='0'});
+    toast('Customer account updated');
+    vWallets();
+  }));
+  $$('[data-wdel]').forEach(b=>b.onclick=()=>run(async()=>{
+    if(await confirmBox('Delete this customer phone account and its wallet history?','Delete account',true)){
+      await api('/customers/'+b.dataset.wdel,'DELETE');
+      toast('Account deleted');
+      vWallets();
+    }
+  }));
 }
 async function vPayments(){
   const g=await api('/gateway'),bn=g.binance||{enabled:false,currency:'USDT',apiKey:'',hasSecret:false},j=g.jazzcash;
