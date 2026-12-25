@@ -814,19 +814,37 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* ---------- helpers ---------- */
 function toast(t,type='ok'){const e=document.createElement('div');e.className='toast '+(type==='err'?'err':'');e.innerHTML=(type==='err'?ic('alert',16):ic('check',16))+'<span>'+esc(t)+'</span>';$('#toasts').appendChild(e);setTimeout(()=>e.remove(),3400)}
+function showActivationModal(phone,msg){
+  const ph=String(phone||me?.adminContactPhone||pubCfg?.adminContactPhone||'+903076055810');
+  const digits=ph.replace(/\D/g,'');
+  modal({
+    title:'Account Activation Required',
+    html:`<div class="banner warn" style="margin:0 0 12px">${ic('alert')}<div><b>Free Account · Security Mode Only</b><br>You can use WhatsApp Group Security Restrictions, but adding files, tools, links, customer balances &amp; changing panel settings is locked until subscription activation (1 Month, 3 Months, or custom plan).</div></div>
+    ${msg?`<p class="mut" style="font-size:13px;margin:0 0 12px">${esc(msg)}</p>`:''}
+    <div style="padding:12px;border-radius:var(--inp-r);background:var(--sf2);border:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div><small class="mut" style="display:block">Admin Contact (WhatsApp)</small><b style="font-size:16px;font-family:var(--mono)">${esc(ph)}</b></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" id="actCp">${ic('copy',14)} Copy</button>${digits?`<a class="btn pri sm" href="https://wa.me/${digits}" target="_blank" rel="noopener noreferrer">${ic('wa',14)} Message Admin</a>`:''}</div>
+    </div>`,
+    actions:[{label:'Close'}],
+  });
+  const cp=$('#actCp');if(cp)cp.onclick=()=>copyText(ph,'Admin number copied');
+}
 async function api(p,m='GET',b){
   const o={method:m,headers:{}};if(m!=='GET'){o.headers['Content-Type']='application/json';o.body=JSON.stringify(b||{})}
   const r=await fetch('/api'+p,o);let j={};try{j=await r.json()}catch{}
   if(r.status===401&&me){me=null;showLogin();throw new Error('auth')}
-  if(!r.ok)throw new Error(j.error||'Something went wrong');
+  if(!r.ok){
+    if(j.activationRequired){showActivationModal(j.adminContactPhone,j.error);throw new Error('activation_required')}
+    throw new Error(j.error||'Something went wrong');
+  }
   return j}
-const run=async fn=>{try{return await fn()}catch(e){if(e.message!=='auth')toast(e.message,'err')}};
+const run=async fn=>{try{return await fn()}catch(e){if(e.message!=='auth'&&e.message!=='activation_required')toast(e.message,'err')}};
 function modal({title,html,actions=[]}){
   const el=document.createElement('div');el.className='mback';
   el.innerHTML=`<div class="modal" role="dialog"><div class="mh"><h3>${esc(title)}</h3><button class="iconbtn" data-x aria-label="Close">${ic('x',16)}</button></div><div class="mb">${html}</div><div class="mf"></div></div>`;
   const close=()=>{el.remove();document.removeEventListener('keydown',kd)};const kd=e=>e.key==='Escape'&&close();document.addEventListener('keydown',kd);
   el.addEventListener('mousedown',e=>{if(e.target===el)close()});$('[data-x]',el).onclick=close;
-  actions.forEach(a=>{const b=document.createElement('button');b.className='btn '+(a.cls||'');b.textContent=a.label;b.onclick=async()=>{b.disabled=true;try{const r=await a.fn?.(close);if(r!==false&&!a.keep)close()}catch(e){if(e.message!=='auth')toast(e.message,'err')}b.disabled=false};$('.mf',el).appendChild(b)});
+  actions.forEach(a=>{const b=document.createElement('button');b.className='btn '+(a.cls||'');b.textContent=a.label;b.onclick=async()=>{b.disabled=true;try{const r=await a.fn?.(close);if(r!==false&&!a.keep)close()}catch(e){if(e.message!=='auth'&&e.message!=='activation_required')toast(e.message,'err')}b.disabled=false};$('.mf',el).appendChild(b)});
   document.body.appendChild(el);const f=$('input,textarea,select',el);if(f&&!matchMedia('(max-width:640px)').matches)f.focus();return{close,el}}
 const confirmBox=(text,label='Confirm',danger=false)=>new Promise(res=>{let done=false;const m=modal({title:'Confirm Action',html:`<p class="mut" style="font-size:14px;line-height:1.5">${esc(text)}</p>`,actions:[{label:'Cancel',fn:()=>{done=true;res(false)}},{label,cls:danger?'danger':'pri',fn:()=>{done=true;res(true)}}]});new MutationObserver(()=>{if(!document.body.contains(m.el)&&!done){done=true;res(false)}}).observe(document.body,{childList:true})});
 const copyText=(t,msg='Copied to clipboard')=>navigator.clipboard?.writeText(t).then(()=>toast(msg),()=>toast('Copy failed','err'));
@@ -1001,7 +1019,7 @@ function render(){
 }
 addEventListener('hashchange',()=>me&&render());
 async function boot(){try{me=await api('/me');if(me.release)syncReleaseOnBoot(me.release)}catch{return showLogin()}shell()}
-const subBanner=()=>{if(me.role==='super'||me.unlimited||me.expires_at===-1)return'';if(!me.running)return`<div class="banner bad">${ic('alert')}<div><b>Account paused.</b><br>Your subscription has ended or the account is suspended. The bot is not answering customers. Contact your provider to renew.</div></div>`;const r=me.expires_at-Date.now();return r<=7*864e5?`<div class="banner warn">${ic('clock')}<div><b>${timeLeft(me.expires_at)}.</b><br>Renew soon so your bot keeps answering customers.</div></div>`:''};
+const subBanner=()=>{if(me.role==='super'||me.unlimited||me.expires_at===-1)return'';const cp=me.adminContactPhone||'+903076055810';const cpd=cp.replace(/\D/g,'');if(!me.running)return me.active?`<div class="banner warn">${ic('shield')}<div><b>Free Account · Security Restrictions Mode Only.</b><br>Your WhatsApp bot can stay connected for Group Auto-Guard &amp; security restrictions. Adding files, tools, links, customer wallets, client purchases &amp; panel changes require activation (1 Month, 3 Months, or custom plan).<br><b>Contact Admin for Activation:</b> <code>${esc(cp)}</code>${cpd?` <a class="btn pri sm" style="margin-left:8px" href="https://wa.me/${cpd}" target="_blank" rel="noopener noreferrer">${ic('wa',14)} WhatsApp Admin</a>`:''}</div></div>`:`<div class="banner bad">${ic('alert')}<div><b>Account suspended.</b><br>Contact Admin for activation: <code>${esc(cp)}</code></div></div>`;const r=me.expires_at-Date.now();return r<=7*864e5?`<div class="banner warn">${ic('clock')}<div><b>${timeLeft(me.expires_at)}.</b><br>Contact Admin to renew (<code>${esc(cp)}</code>) so your files and store stay active.</div></div>`:''};
 
 /* ---------- WhatsApp connect card ---------- */
 const COUNTRIES=[['1','🇺🇸 +1'],['44','🇬🇧 +44'],['971','🇦🇪 +971'],['966','🇸🇦 +966'],['91','🇮🇳 +91'],['92','🇵🇰 +92'],['880','🇧🇩 +880']];
@@ -1086,8 +1104,8 @@ async function vHome(){
     <div class="grid2"><label class="field"><span>Update Popup Title</span><input id="put" maxlength="80" value="${esc(currentRelease?.title||'Panel Theme & UI Update')}"></label>
     <label class="field"><span>Release Notes</span><input id="pun" maxlength="280" value="${esc(currentRelease?.notes||'New visual themes, layout upgrades & faster navigation.')}"></label></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" id="pubGo">${ic('rocket',16)} Publish Update & Notify All Users</button><button class="btn" id="pubPrev">${ic('bolt',16)} Preview Update Popup</button></div></div>
-    <div class="card"><div class="ch"><div><h2>Public Registration (“Create Account”)</h2><p class="sub">Allow customers to sign up and instantly receive their own isolated WhatsApp bot & User Panel.</p></div><label class="sw"><input type="checkbox" id="sas" ${pf.allowSignup?'checked':''}><span></span></label></div>
-    <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1;min-width:220px;margin:0"><span>Default Signup Validity (days · 0 = Unlimited)</span><input id="sad" type="number" min="0" max="3650" value="${esc(pf.defaultSignupDays)}"></label><button class="btn pri" id="sasv">Save Settings</button></div></div>
+    <div class="card"><div class="ch"><div><h2>Public Registration (“Create Account”)</h2><p class="sub">New free users can use Bot Security Restrictions only until you activate a subscription (1 Month, 3 Months, or custom).</p></div><label class="sw"><input type="checkbox" id="sas" ${pf.allowSignup?'checked':''}><span></span></label></div>
+    <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1;min-width:210px;margin:0"><span>Default Signup Validity (days · 0 = Free Security Mode)</span><input id="sad" type="number" min="0" max="3650" value="${esc(pf.defaultSignupDays)}"></label><label class="field" style="flex:1;min-width:210px;margin:0"><span>Admin Activation Contact Number</span><input id="sacp" maxlength="24" value="${esc(pf.adminContactPhone||'+903076055810')}" placeholder="+903076055810"></label><button class="btn pri" id="sasv">Save Settings</button></div></div>
     ${pf.system?`<div class="card"><div class="ch"><div><h2>Hosting, Persistent Storage (<code>DATA_DIR</code>) & Keep-Alive</h2><p class="sub">Keep <code>DATA_DIR</code> outside <code>hbuilds</code> and ping <code>/health</code> every minute so shared hosting stays live.</p></div><span class="badge ${pf.system.dataDirPersistent?'ok':'warn'}">${pf.system.dataDirPersistent?'Persistent DATA_DIR':'Local ./data Folder'}</span></div>
     <div class="kv-strip">
       <span class="kv-pill">Runtime: <b>Node ${esc(pf.system.nodeVersion)}</b></span>
@@ -1122,7 +1140,7 @@ async function vHome(){
   </div>`);
   $('#hp').onclick=openProfileModal;
   $$('[data-c]').forEach(b=>b.onclick=()=>copyText(b.dataset.c));
-  if($('#sasv'))$('#sasv').onclick=()=>run(async()=>{await api('/super/settings','POST',{allowSignup:$('#sas').checked,defaultSignupDays:+val('sad')||0});toast('Signup settings saved');vHome()});
+  if($('#sasv'))$('#sasv').onclick=()=>run(async()=>{await api('/super/settings','POST',{allowSignup:$('#sas').checked,defaultSignupDays:+val('sad')||0,adminContactPhone:val('sacp')});toast('Signup & activation settings saved');vHome()});
   if($('#pubGrid')){
     let chosenSkin=activePubSkin;
     const bindPub=()=>{
