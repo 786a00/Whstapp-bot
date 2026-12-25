@@ -1111,6 +1111,7 @@ async function vHome(){
       ${me.role==='super'?'<span class="badge ok">Platform Owner</span>':me.unlimited||me.expires_at===-1?'<span class="badge ok">Active · Unlimited</span>':me.running?`<span class="badge ok">${timeLeft(me.expires_at)}</span>`:''}
       ${me.role==='super'?'<a class="btn pri sm" href="#/admins">'+ic('plus',15)+' Add Reseller / User</a>':me.role==='admin'?'<a class="btn pri sm" href="#/resellers">'+ic('plus',15)+' Add Reseller</a>':''}
     </div></div>${subBanner()}
+  <div class="card wa-hero"><div class="ch"><div><h2>${me.role==='super'?'Your Personal WhatsApp Bot':'My WhatsApp Bot'}</h2><p class="sub">Link your own WhatsApp number — completely isolated from other accounts.</p></div><button class="btn sm" id="hp">${ic('user',14)} Profile</button></div><div id="wa"><div class="skel" style="height:84px;margin:0"></div></div></div>
   ${pf?`
     <div class="stats">
       ${stat('users','b',pf.totalAccounts,'Total Accounts',`${pf.users} users · ${pf.resellers} resellers`)}
@@ -1155,7 +1156,6 @@ async function vHome(){
     </div></div>`:''}
   `:''}
   ${st.reseller?`<div class="card"><div class="ch" style="margin-bottom:0"><div><h2>My Resellers</h2><p class="sub">${st.reseller.running} active of ${st.reseller.total} resellers · ${st.reseller.connected} WhatsApp connected</p></div><a class="btn pri sm" href="#/resellers">Manage Resellers</a></div></div>`:''}
-  <div class="card wa-hero"><div class="ch"><div><h2>${me.role==='super'?'Your Personal WhatsApp Bot':'My WhatsApp Bot'}</h2><p class="sub">Link your own WhatsApp number — completely isolated from other accounts.</p></div><button class="btn sm" id="hp">${ic('user',14)} Profile</button></div><div id="wa"><div class="skel" style="height:84px;margin:0"></div></div></div>
   <div class="stats">
     ${stat('wa','b',st.bot?.waMsgs||0,'My WA Messages','Inbound & replies')}
     ${stat('cmd','',st.bot?.waCmds||0,'Commands Run','Total executed')}
