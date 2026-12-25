@@ -1116,7 +1116,22 @@ async function vHome(){
     <div class="copy"><span>DATA_DIR=~/ikickpro-data</span><button class="btn sm" data-c="DATA_DIR=~/ikickpro-data">${ic('copy',14)}</button></div>
     <div class="copy"><span>${esc(location.origin)}/health</span><button class="btn sm" data-c="${esc(location.origin)}/health">${ic('copy',14)}</button></div>
     <div class="copy"><span>/usr/bin/curl -fsS ${esc(location.origin)}/health &gt;/dev/null 2&gt;&amp;1</span><button class="btn sm" data-c="/usr/bin/curl -fsS ${esc(location.origin)}/health >/dev/null 2>&1">${ic('copy',14)}</button></div>
-    <p class="hint" style="margin-bottom:0">Hostinger hPanel → <b>Cron Jobs (Custom, <code>* * * * *</code>)</b> + UptimeRobot on <code>/health</code>. Never run a 2nd <code>node index.js</code> cron.</p></div>`:''}
+    <p class="hint" style="margin-bottom:0">Hostinger hPanel → <b>Cron Jobs (Custom, <code>* * * * *</code>)</b> + UptimeRobot on <code>/health</code>. Never run a 2nd <code>node index.js</code> cron.</p></div>
+    <div class="card"><div class="ch"><div><h2>Zero-Wipe Selective Update &amp; Full Backup</h2><p class="sub">Update only the 1–2 changed files directly here (keeps all users, WhatsApp sessions, wallets &amp; links safe), or download a full backup before any Hostinger redeploy.</p></div><span class="badge ok">Data Safe</span></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+      <button type="button" class="btn pri sm" id="bkDown">${ic('box',14)} Download Full Backup (.json)</button>
+      <label class="btn sm" style="cursor:pointer;margin:0">${ic('plus',14)} Restore From Backup<input type="file" id="bkUp" accept=".json" style="display:none"></label>
+    </div>
+    <div style="padding-top:14px;border-top:1px solid var(--bd)">
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px">Update Only Changed Files (No Full Redeploy)</div>
+      <p class="mut" style="font-size:12.5px;margin:0 0 10px">Pick only the updated files (e.g. <code>pay.js</code>, <code>store.js</code>, <code>index.html</code>). Data folder (<code>${esc(pf.system.dataDir)}</code>) is never touched.</p>
+      <label class="field" style="margin-bottom:10px"><input type="file" id="pfPick" multiple accept=".js,.html,.css,.json,.svg,.png,.txt"></label>
+      <div id="pfRows" style="margin-bottom:10px"></div>
+      <div style="display:none;gap:12px;align-items:center;flex-wrap:wrap" id="pfBar">
+        <label class="field" style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="pfRestart" checked><span>Auto-restart Node if backend <code>.js</code> changed (recommended)</span></label>
+        <button type="button" class="btn pri sm" id="pfGo">${ic('rocket',14)} Apply Selected Files Only</button>
+      </div>
+    </div></div>`:''}
   `:''}
   ${st.reseller?`<div class="card"><div class="ch" style="margin-bottom:0"><div><h2>My Resellers</h2><p class="sub">${st.reseller.running} active of ${st.reseller.total} resellers · ${st.reseller.connected} WhatsApp connected</p></div><a class="btn pri sm" href="#/resellers">Manage Resellers</a></div></div>`:''}
   <div class="card wa-hero"><div class="ch"><div><h2>${me.role==='super'?'Your Personal WhatsApp Bot':'My WhatsApp Bot'}</h2><p class="sub">Link your own WhatsApp number — completely isolated from other accounts.</p></div><button class="btn sm" id="hp">${ic('user',14)} Profile</button></div><div id="wa"><div class="skel" style="height:84px;margin:0"></div></div></div>
@@ -1141,6 +1156,71 @@ async function vHome(){
   $('#hp').onclick=openProfileModal;
   $$('[data-c]').forEach(b=>b.onclick=()=>copyText(b.dataset.c));
   if($('#sasv'))$('#sasv').onclick=()=>run(async()=>{await api('/super/settings','POST',{allowSignup:$('#sas').checked,defaultSignupDays:+val('sad')||0,adminContactPhone:val('sacp')});toast('Signup & activation settings saved');vHome()});
+  if($('#bkDown')){
+    $('#bkDown').onclick=()=>run(async()=>{
+      const b=await api('/super/backup');
+      const blob=new Blob([JSON.stringify(b)],{type:'application/json'});
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='ikickpro-backup-'+new Date().toISOString().slice(0,10)+'.json';
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+      toast('Full backup downloaded!');
+    });
+    $('#bkUp').onchange=e=>run(async()=>{
+      const f=e.target.files?.[0];e.target.value='';
+      if(!f)return;
+      if(!await confirmBox('Restore database, WhatsApp sessions, wallets and links from '+f.name+'? The server will restart briefly to load restored data.','Restore Backup',true))return;
+      const txt=await f.text();
+      const payload=JSON.parse(txt);
+      const r=await api('/super/restore','POST',payload);
+      toast(r.message||'Backup restored! Reloading...');
+      setTimeout(()=>location.reload(),2600);
+    });
+    let projFiles=[];
+    let pickedFiles=[];
+    const toB64=file=>new Promise((res,rej)=>{
+      const fr=new FileReader();
+      fr.onload=()=>{const s=String(fr.result||'');res(s.includes(',')?s.split(',')[1]:s)};
+      fr.onerror=()=>rej(new Error('Could not read '+file.name));
+      fr.readAsDataURL(file);
+    });
+    const guessPath=name=>{
+      const n=name.toLowerCase();
+      const exact=projFiles.find(p=>p.toLowerCase()===n);
+      if(exact)return exact;
+      const tail=projFiles.filter(p=>p.split('/').pop().toLowerCase()===n);
+      if(tail.length===1)return tail[0];
+      if(n==='index.html')return 'public/index.html';
+      if(n==='store.js'||n==='learn.js'||n==='group.js'||n==='general.js'||n==='owner.js'||n==='shop.js'||n==='tools.js')return 'plugins/'+name;
+      if(n==='config.js'||n==='index.js'||n==='package.json')return name;
+      return tail[0]||('lib/'+name);
+    };
+    const drawPicked=()=>{
+      const box=$('#pfRows'),bar=$('#pfBar');
+      if(!box||!bar)return;
+      if(!pickedFiles.length){box.innerHTML='';bar.style.display='none';return}
+      bar.style.display='flex';
+      box.innerHTML=pickedFiles.map((x,i)=>`<div class="row" style="gap:8px;flex-wrap:wrap"><span style="font-size:12.5px"><b>${esc(x.file.name)}</b> (${Math.round(x.file.size/1024*10)/10} KB) →</span><input data-pfp="${i}" value="${esc(x.target)}" style="flex:1;min-width:190px;font-family:var(--mono);font-size:12.5px;padding:6px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--sf2);color:var(--tx)"><button type="button" class="btn danger sm" data-pfr="${i}">${ic('x',13)}</button></div>`).join('');
+      $$('[data-pfp]').forEach(el=>{el.oninput=()=>{pickedFiles[+el.dataset.pfp].target=el.value.trim()}});
+      $$('[data-pfr]').forEach(el=>{el.onclick=()=>{pickedFiles.splice(+el.dataset.pfr,1);drawPicked()}});
+    };
+    $('#pfPick').onchange=e=>run(async()=>{
+      const fl=[...(e.target.files||[])];e.target.value='';
+      if(!fl.length)return;
+      if(!projFiles.length){try{const d=await api('/super/project-files');projFiles=d.files||[];}catch{}}
+      pickedFiles=fl.map(file=>({file,target:guessPath(file.name)}));
+      drawPicked();
+    });
+    $('#pfGo').onclick=()=>run(async()=>{
+      if(!pickedFiles.length)throw new Error('Pick at least one file first');
+      const files=await Promise.all(pickedFiles.map(async x=>({path:x.target,contentB64:await toB64(x.file)})));
+      const r=await api('/super/patch-files','POST',{files,restart:$('#pfRestart').checked});
+      pickedFiles=[];drawPicked();
+      toast(`Updated ${r.updated.length} file(s)${r.restarting?' — reloading panel…':''}`);
+      if(r.restarting)setTimeout(()=>location.reload(),2600);
+    });
+  }
   if($('#pubGrid')){
     let chosenSkin=activePubSkin;
     const bindPub=()=>{

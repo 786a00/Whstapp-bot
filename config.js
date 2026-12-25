@@ -3,32 +3,41 @@ const path = require('path');
 const os = require('os');
 require('dotenv').config();
 
-// Data (SQLite DB, WhatsApp logins, settings, manually added models) must live OUTSIDE the app folder,
-// because a GitHub redeploy replaces the whole app folder. Default: ~/ikickpro-data (override with DATA_DIR).
-function resolveDataDir(envDir = process.env.DATA_DIR, appDir = __dirname) {
-  const raw = String(envDir || '').trim() || '~/ikickpro-data';
-  const expanded = raw.replace(/^~(?=[\\/]|$)/, os.homedir());
-  return path.resolve(appDir, expanded);
+function isInsideDir(target, parent) {
+  const t = path.resolve(target);
+  const p = path.resolve(parent);
+  return t === p || t.startsWith(p + path.sep);
+}
+
+function canWriteDir(dir) {
+  try {
+    fs.accessSync(dir, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function resolveDataDir(envDir = process.env.DATA_DIR, appDir = __dirname, cwd = process.cwd(), platform = process.platform, homeDir = os.homedir()) {
+  const appResolved = path.resolve(appDir);
+  const isEphemeralBuild = /[\\/](?:hbuilds|\.builds|releases|tmp)[\\/]/i.test(appResolved) || /[\\/](?:hbuilds|\.builds|releases|tmp)[\\/]/i.test(cwd);
+  const homeOutsideApp = !!homeDir && !isInsideDir(homeDir, appResolved) && canWriteDir(homeDir);
+  const preferExternal = (platform !== 'win32' || isEphemeralBuild) && homeOutsideApp;
+
+  const raw = String(envDir || '').trim();
+  if (raw) {
+    const expanded = raw.replace(/^~(?=[\\/]|$)/, homeDir || '');
+    const resolved = path.resolve(appResolved, expanded);
+    if (isInsideDir(resolved, appResolved) && preferExternal && (raw === './data' || raw === 'data' || isEphemeralBuild)) {
+      return path.join(homeDir, 'ikickpro-data');
+    }
+    return resolved;
+  }
+  return preferExternal ? path.join(homeDir, 'ikickpro-data') : path.join(appResolved, 'data');
 }
 
 const appRoot = path.resolve(__dirname);
-let DATA_DIR = resolveDataDir();
-const LOCAL_DATA = path.join(appRoot, 'data');
-
-// One-time safety: if an old ./data folder exists inside the app and the persistent folder is still empty, copy it over.
-try {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.accessSync(DATA_DIR, fs.constants.W_OK);
-  if (DATA_DIR !== LOCAL_DATA
-    && fs.existsSync(path.join(LOCAL_DATA, 'ikickpro.db'))
-    && !fs.existsSync(path.join(DATA_DIR, 'ikickpro.db'))) {
-    fs.cpSync(LOCAL_DATA, DATA_DIR, { recursive: true });
-    console.log(`Migrated existing data from ${LOCAL_DATA} to ${DATA_DIR}`);
-  }
-} catch (err) {
-  console.error(`WARNING: cannot use persistent folder ${DATA_DIR} (${err.message}). Falling back to ./data - data may be lost on redeploy!`);
-  DATA_DIR = LOCAL_DATA;
-}
+const DATA_DIR = resolveDataDir();
 const DATA_DIR_PERSISTENT = DATA_DIR !== appRoot && !DATA_DIR.startsWith(appRoot + path.sep);
 
 // Store currency (prices, orders, panel and bot messages). Binance Pay charges the same amount in USDT.

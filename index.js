@@ -14,7 +14,13 @@ console.log(`Storage: ${config.DATA_DIR} (${config.DATA_DIR_PERSISTENT ? 'persis
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(express.json({ limit: '200kb' }));
+const defaultJson = express.json({ limit: '200kb' });
+const superUploadJson = express.json({ limit: '20mb' });
+app.use((req, res, next) => (
+  (req.path === '/api/super/restore' || req.path === '/api/super/patch-files')
+    ? superUploadJson(req, res, next)
+    : defaultJson(req, res, next)
+));
 app.use(express.urlencoded({ extended: false, limit: '50kb' }));   // JazzCash posts form data
 app.use((req, res, next) => { res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
 app.use(express.static(path.join(__dirname, 'public'), {
