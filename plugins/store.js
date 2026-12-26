@@ -191,7 +191,9 @@ cmd({ name: 'buy', category: ST, cooldownMs: 200, desc: 'Select a tool or file t
       actor: '+' + acc.phone,
     });
     if (res.ok) {
-      await c.reply(walletReceiptText(res));
+      if (await c.reply(walletReceiptText(res))) {
+        db.prepare('UPDATE orders SET sent=1 WHERE id=?').run(res.o.id);
+      }
       await pay.notifySale(c.admin, res.o, res.p, res.s, { remainingBalance: res.balanceAfter }).catch(() => {});
       return;
     }
