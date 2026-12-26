@@ -186,6 +186,7 @@ cmd({ name: 'buy', category: ST, cooldownMs: 200, desc: 'Select a tool or file t
       phone: acc.phone,
       lid: acc.lid,
       chatJid: c.from,
+      buyerPhone: c.customerPhone || acc.phone,
       productId: p.id,
       label: c.m?.pushName || '',
       actor: '+' + acc.phone,
@@ -194,7 +195,10 @@ cmd({ name: 'buy', category: ST, cooldownMs: 200, desc: 'Select a tool or file t
       if (await c.reply(walletReceiptText(res))) {
         db.prepare('UPDATE orders SET sent=1 WHERE id=?').run(res.o.id);
       }
-      await pay.notifySale(c.admin, res.o, res.p, res.s, { remainingBalance: res.balanceAfter }).catch(() => {});
+      await pay.notifySale(c.admin, res.o, res.p, res.s, {
+        remainingBalance: res.balanceAfter,
+        buyerPhone: c.customerPhone || acc.phone,
+      }).catch(() => {});
       return;
     }
     if (res.suspended) return c.reply(`⛔ ${res.err}`);
