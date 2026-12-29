@@ -934,6 +934,8 @@ function navItems(){
     ['wallets','Clients & Wallets','wallet','Clients','Bot & Store'],
     ['history','Activity & Traffic','clock','History','Overview'],
     ['commands','Bot Studio','cmd','Bot App','Bot & Store'],
+    ['post','Post to Groups','rocket','Post','Bot & Store'],
+    ['mentions','Mentions','link','Mention','Bot & Store'],
     ['learn','Learning Hub','book','Learn','Bot & Store'],
     ['links','Links','link','Links','Bot & Store'],
     ['products','Tools & Stock','box','Tools','Bot & Store'],
@@ -941,12 +943,16 @@ function navItems(){
     ['orders','Orders','receipt','Orders','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
     ['plans','Plans','layers','Plans','Administration'],
+    ['themes','Themes','palette','Themes','Settings'],
+    ['system','System','bolt','System','Settings'],
   ];
   if(me.role==='admin')return [
     ['home','Dashboard','home','Home','Overview'],
     ['resellers','Users & Resellers','users','Users','Administration'],
     ['wallets','Clients & Wallets','wallet','Clients','Bot & Store'],
     ['commands','Bot Studio','cmd','Bot App','Bot & Store'],
+    ['post','Post to Groups','rocket','Post','Bot & Store'],
+    ['mentions','Mentions','link','Mention','Bot & Store'],
     ['learn','Learning Hub','book','Learn','Bot & Store'],
     ['links','Links','link','Links','Bot & Store'],
     ['history','Bot Activity','clock','History','Overview'],
@@ -959,6 +965,8 @@ function navItems(){
     ['home','Dashboard','home','Home','Overview'],
     ['wallets','Clients & Wallets','wallet','Clients','Bot & Store'],
     ['commands','Bot Studio','cmd','Bot App','Bot & Store'],
+    ['post','Post to Groups','rocket','Post','Bot & Store'],
+    ['mentions','Mentions','link','Mention','Bot & Store'],
     ['learn','Learning Hub','book','Learn','Bot & Store'],
     ['links','Links','link','Links','Bot & Store'],
     ['history','Bot Activity','clock','History','Overview'],
@@ -1032,7 +1040,7 @@ function shell(){
   startUpdateWatcher();
 }
 function setPill(s){const p=$('#wpill');if(!p)return;const isCooldown=s.state==='connected'&&(s.restrictedUntil||0)>Date.now();const m=isCooldown?['warn','Cooldown']:({connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting'],replaced:['bad','Conflict'],restricted:['bad','Restricted'],expired:['bad','Expired'],loggedout:['bad','Logged out']}[s.state]||['bad','Not linked']);p.className='pill '+m[0];const t=p.lastChild?.lastChild;if(t)t.textContent=m[1];else if(p.lastChild)p.lastChild.textContent=m[1];}
-const views={home:vHome,products:vProducts,soldout:vSoldOut,orders:vOrders,wallets:vWallets,links:vLinks,commands:vCommands,learn:vLearn,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans};
+const views={home:vHome,products:vProducts,soldout:vSoldOut,orders:vOrders,wallets:vWallets,links:vLinks,commands:vCommands,learn:vLearn,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans,themes:vThemes,system:vSystem,mentions:vMentions,post:vPost};
 function render(){
   const items=navItems();
   const r=(location.hash.replace('#/','')||'home'),cur=items.find(i=>i[0]===r)||items[0],ok=cur[0];
@@ -1122,13 +1130,78 @@ async function vHome(){
       ${stat('bolt','a',`${tr?.rpm||0} /min`,'Platform Traffic',`${tr?.reqs24h||0} reqs (24h) · ${tr?.totalHttpReqs||0} total`)}
       ${stat('chart','',`${tr?.waMsgs24h||0}`,'WA Messages (24h)',`${tr?.waCmds24h||0} cmds · ${tr?.guardHits24h||0} guard`)}
     </div>
-    <div class="card"><div class="ch"><div><h2>Live Requests & Platform Traffic (24h)</h2><p class="sub">Total HTTP: ${tr?.totalHttpReqs||0} · API: ${tr?.totalApiReqs||0} · WA Msgs: ${tr?.totalWaMsgs||0} · Commands: ${tr?.totalWaCmds||0} · Signups: ${tr?.totalSignups||0}</p></div><a class="btn sm" href="#/history">Full Monitor</a></div>
-    ${trafficChart(tr?.hourly)}</div>
+  `:''}
+  ${st.reseller?`<div class="card"><div class="ch" style="margin-bottom:0"><div><h2>My Resellers</h2><p class="sub">${st.reseller.running} active of ${st.reseller.total} resellers · ${st.reseller.connected} WhatsApp connected</p></div><a class="btn pri sm" href="#/resellers">Manage Resellers</a></div></div>`:''}
+  <div class="stats">
+    ${stat('wa','b',st.bot?.waMsgs||0,'My WA Messages','Inbound & replies')}
+    ${stat('cmd','',st.bot?.waCmds||0,'Commands Run','Total executed')}
+    ${stat('alert','a',st.bot?.guardHits||0,'Guard Alerts','Blocked violations')}
+    ${stat('bolt','',st.bot?.httpReqs||0,'Panel Requests','API & web hits')}
+  </div>
+  <div class="stats">
+    ${stat('chart','',money(st.revenue30),'Sales · 30 Days','Delivered orders')}
+    ${stat('receipt','b',st.orders,'Total Orders','All statuses')}
+    ${stat('alert','a',st.needs,'Needs Approval','Pending review')}
+    ${stat('box','',st.stock,'Accounts in Stock','Ready to deliver')}
+  </div>
+  ${todo.slice(0,4).every(t=>t[1])?'':`<div class="card"><div class="ch"><div><h2>Quick Setup Checklist</h2><p class="sub">Finish these steps to get your bot and store live.</p></div></div>${todo.map(t=>`<div class="todo ${t[1]?'done':''}" onclick="location.hash='#/${t[2]}'"><span class="ck">${t[1]?ic('check',13):''}</span><b>${t[0]}</b></div>`).join('')}</div>`}
+  <div class="dash2">
+    <div class="card"><div class="ch"><div><h2>${me.role==='super'?'Recent Platform Activity':'My Bot Activity'}</h2><p class="sub">Latest real-time events</p></div><a class="btn sm" href="#/history">View all</a></div><div class="list">${(hist.items||[]).slice(0,6).map(x=>activityRow(x,me.role==='super')).join('')||empty('clock','No activity yet','WhatsApp connects, commands, guard deletes & signups appear here.')}</div></div>
+    <div class="card"><div class="ch"><div><h2>Recent Orders</h2><p class="sub">Latest tool store purchases</p></div><a class="btn sm" href="#/orders">View all</a></div><div class="list">${orders.slice(0,5).map(o=>orderRow(o,false)).join('')||empty('receipt','No orders yet','Orders appear here when customers buy on WhatsApp.')}</div></div>
+  </div>
+  </div>`);
+  $('#hp').onclick=openProfileModal;
+  initWA();
+}
+
+/* ---------- vThemes (super admin) ---------- */
+async function vThemes(){
+  const activePubSkin=currentRelease?.theme||currentSkin();
+  main(`<div class="pagehead"><div><h1>Themes</h1><span class="pagehead-sub">Choose the panel look and send the update to all users.</span></div></div>
     <div class="card"><div class="ch"><div><h2>Panel Theme & Live Update Broadcast</h2><p class="sub">Switch the platform’s real GUI theme and push an instant “Apply Now” update popup to all open user & reseller panels.</p></div><span class="badge blue" style="font-family:var(--mono)">${esc(currentRelease?.buildId||'v'+(me.version||'2.2.0'))}</span></div>
     <div class="tgrid" id="pubGrid" style="margin-bottom:14px">${SKINS.map(s=>themePreviewCard(s,s.id===activePubSkin)).join('')}</div>
     <div class="grid2"><label class="field"><span>Update Popup Title</span><input id="put" maxlength="80" value="${esc(currentRelease?.title||'Panel Theme & UI Update')}"></label>
     <label class="field"><span>Release Notes</span><input id="pun" maxlength="280" value="${esc(currentRelease?.notes||'New visual themes, layout upgrades & faster navigation.')}"></label></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" id="pubGo">${ic('rocket',16)} Publish Update & Notify All Users</button><button class="btn" id="pubPrev">${ic('bolt',16)} Preview Update Popup</button></div></div>
+  `);
+  if($('#pubGrid')){
+    let chosenSkin=activePubSkin;
+    const bindPub=()=>{
+      $$('#pubGrid [data-sk]').forEach(b=>b.onclick=()=>{
+        chosenSkin=b.dataset.sk;
+        localStorage.removeItem('ikp_skin_custom');
+        applySkin(chosenSkin,true);
+        $('#pubGrid').innerHTML=SKINS.map(s=>themePreviewCard(s,s.id===chosenSkin)).join('');
+        bindPub();
+      });
+    };
+    bindPub();
+    $('#pubGo').onclick=()=>run(async()=>{
+      const r=await api('/super/theme','POST',{theme:chosenSkin,title:val('put'),notes:val('pun'),pushUpdate:true});
+      currentRelease=r.release;
+      if(r.release?.buildId){appliedBuildId=r.release.buildId;localStorage.setItem('ikp_applied_build',r.release.buildId);}
+      localStorage.removeItem('ikp_skin_custom');
+      applySkin(r.release.theme,true);
+      toast('Published! All open user panels will show Apply Now popup.');
+      vThemes();
+    });
+    $('#pubPrev').onclick=()=>{
+      showUpdatePopup({
+        version:currentRelease?.version||me?.version||'2.2.0',
+        buildId:(currentRelease?.buildId||'preview')+'-p',
+        hash:currentRelease?.hash||'preview',
+        theme:chosenSkin,
+        title:val('put')||'Panel Theme & UI Update',
+        notes:val('pun')||'New visual themes, layout upgrades & faster navigation.',
+      },true);
+    };
+  }
+}
+
+/* ---------- vSystem (super admin) ---------- */
+async function vSystem(){
+  const pf=(await api('/stats')).platform;
+  main(`<div class="pagehead"><div><h1>System</h1><span class="pagehead-sub">Sign-up settings, hosting, backups and file updates.</span></div></div>
     <div class="card"><div class="ch"><div><h2>Public Registration (“Create Account”)</h2><p class="sub">New free users can use Bot Security Restrictions only until you activate a subscription (1 Month, 3 Months, or custom).</p></div><label class="sw"><input type="checkbox" id="sas" ${pf.allowSignup?'checked':''}><span></span></label></div>
     <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1;min-width:210px;margin:0"><span>Default Signup Validity (days · 0 = Free Security Mode)</span><input id="sad" type="number" min="0" max="3650" value="${esc(pf.defaultSignupDays)}"></label><label class="field" style="flex:1;min-width:210px;margin:0"><span>Admin Activation Contact Number</span><input id="sacp" maxlength="24" value="${esc(pf.adminContactPhone||'+903076055810')}" placeholder="+903076055810"></label><button class="btn pri" id="sasv">Save Settings</button></div></div>
     ${pf.system?`<div class="card"><div class="ch"><div><h2>Hosting, Persistent Storage (<code>DATA_DIR</code>) & Keep-Alive</h2><p class="sub">Keep <code>DATA_DIR</code> outside <code>hbuilds</code> and ping <code>/health</code> every minute so shared hosting stays live.</p></div><span class="badge ${pf.system.dataDirPersistent?'ok':'warn'}">${pf.system.dataDirPersistent?'Persistent DATA_DIR':'Local ./data Folder'}</span></div>
@@ -1157,29 +1230,9 @@ async function vHome(){
         <button type="button" class="btn pri sm" id="pfGo">${ic('rocket',14)} Apply Selected Files Only</button>
       </div>
     </div></div>`:''}
-  `:''}
-  ${st.reseller?`<div class="card"><div class="ch" style="margin-bottom:0"><div><h2>My Resellers</h2><p class="sub">${st.reseller.running} active of ${st.reseller.total} resellers · ${st.reseller.connected} WhatsApp connected</p></div><a class="btn pri sm" href="#/resellers">Manage Resellers</a></div></div>`:''}
-  <div class="stats">
-    ${stat('wa','b',st.bot?.waMsgs||0,'My WA Messages','Inbound & replies')}
-    ${stat('cmd','',st.bot?.waCmds||0,'Commands Run','Total executed')}
-    ${stat('alert','a',st.bot?.guardHits||0,'Guard Alerts','Blocked violations')}
-    ${stat('bolt','',st.bot?.httpReqs||0,'Panel Requests','API & web hits')}
-  </div>
-  <div class="stats">
-    ${stat('chart','',money(st.revenue30),'Sales · 30 Days','Delivered orders')}
-    ${stat('receipt','b',st.orders,'Total Orders','All statuses')}
-    ${stat('alert','a',st.needs,'Needs Approval','Pending review')}
-    ${stat('box','',st.stock,'Accounts in Stock','Ready to deliver')}
-  </div>
-  ${todo.slice(0,4).every(t=>t[1])?'':`<div class="card"><div class="ch"><div><h2>Quick Setup Checklist</h2><p class="sub">Finish these steps to get your bot and store live.</p></div></div>${todo.map(t=>`<div class="todo ${t[1]?'done':''}" onclick="location.hash='#/${t[2]}'"><span class="ck">${t[1]?ic('check',13):''}</span><b>${t[0]}</b></div>`).join('')}</div>`}
-  <div class="dash2">
-    <div class="card"><div class="ch"><div><h2>${me.role==='super'?'Recent Platform Activity':'My Bot Activity'}</h2><p class="sub">Latest real-time events</p></div><a class="btn sm" href="#/history">View all</a></div><div class="list">${(hist.items||[]).slice(0,6).map(x=>activityRow(x,me.role==='super')).join('')||empty('clock','No activity yet','WhatsApp connects, commands, guard deletes & signups appear here.')}</div></div>
-    <div class="card"><div class="ch"><div><h2>Recent Orders</h2><p class="sub">Latest tool store purchases</p></div><a class="btn sm" href="#/orders">View all</a></div><div class="list">${orders.slice(0,5).map(o=>orderRow(o,false)).join('')||empty('receipt','No orders yet','Orders appear here when customers buy on WhatsApp.')}</div></div>
-  </div>
-  </div>`);
-  $('#hp').onclick=openProfileModal;
+  `);
   $$('[data-c]').forEach(b=>b.onclick=()=>copyText(b.dataset.c));
-  if($('#sasv'))$('#sasv').onclick=()=>run(async()=>{await api('/super/settings','POST',{allowSignup:$('#sas').checked,defaultSignupDays:+val('sad')||0,adminContactPhone:val('sacp')});toast('Signup & activation settings saved');vHome()});
+  if($('#sasv'))$('#sasv').onclick=()=>run(async()=>{await api('/super/settings','POST',{allowSignup:$('#sas').checked,defaultSignupDays:+val('sad')||0,adminContactPhone:val('sacp')});toast('Signup & activation settings saved');vSystem()});
   if($('#bkDown')){
     $('#bkDown').onclick=()=>run(async()=>{
       const b=await api('/super/backup');
@@ -1245,39 +1298,46 @@ async function vHome(){
       if(r.restarting)setTimeout(()=>location.reload(),2600);
     });
   }
-  if($('#pubGrid')){
-    let chosenSkin=activePubSkin;
-    const bindPub=()=>{
-      $$('#pubGrid [data-sk]').forEach(b=>b.onclick=()=>{
-        chosenSkin=b.dataset.sk;
-        localStorage.removeItem('ikp_skin_custom');
-        applySkin(chosenSkin,true);
-        $('#pubGrid').innerHTML=SKINS.map(s=>themePreviewCard(s,s.id===chosenSkin)).join('');
-        bindPub();
-      });
-    };
-    bindPub();
-    $('#pubGo').onclick=()=>run(async()=>{
-      const r=await api('/super/theme','POST',{theme:chosenSkin,title:val('put'),notes:val('pun'),pushUpdate:true});
-      currentRelease=r.release;
-      if(r.release?.buildId){appliedBuildId=r.release.buildId;localStorage.setItem('ikp_applied_build',r.release.buildId);}
-      localStorage.removeItem('ikp_skin_custom');
-      applySkin(r.release.theme,true);
-      toast('Published! All open user panels will show Apply Now popup.');
-      vHome();
-    });
-    $('#pubPrev').onclick=()=>{
-      showUpdatePopup({
-        version:currentRelease?.version||me?.version||'2.2.0',
-        buildId:(currentRelease?.buildId||'preview')+'-p',
-        hash:currentRelease?.hash||'preview',
-        theme:chosenSkin,
-        title:val('put')||'Panel Theme & UI Update',
-        notes:val('pun')||'New visual themes, layout upgrades & faster navigation.',
-      },true);
-    };
-  }
-  initWA();
+}
+
+/* ---------- vMentions ---------- */
+async function vMentions(){
+  const d=await api('/mentions');
+  const row=i=>`<div class="card mrow"><div class="grid2"><label class="field"><span>Words to watch (comma separated)</span><input class="mw" maxlength="300" value="${esc(i.words||'')}" placeholder="unlocktool, unlock tool"></label><label class="field"><span>Icon</span><input class="me" maxlength="8" value="${esc(i.emoji||'')}" placeholder="Same as default"></label></div><label class="field"><span>Reply text (optional)</span><textarea class="mt" maxlength="1000">${esc(i.text||'')}</textarea></label><button type="button" class="btn danger sm mdel">${ic('trash',14)} Remove</button></div>`;
+  main(`<div class="pagehead"><div><h1>Mentions</h1><span class="pagehead-sub">When a post names your tool, the bot pins an icon on it and can reply with your text.</span></div></div>${subBanner()}
+  <div class="card"><div class="ch"><div><h2>Auto mention</h2><p class="sub">Works in groups and private chats, including your own posts.</p></div><label class="sw"><input type="checkbox" id="mon" ${d.on?'checked':''}><span></span></label></div>
+    <div class="grid2"><label class="field"><span>Icon on tool posts</span><input id="memo" maxlength="8" value="${esc(d.emoji)}"></label><label class="field"><span>Wait before acting (seconds, minimum 10)</span><input id="mdel2" type="number" min="10" max="300" value="${d.delaySec}"></label></div>
+    <label class="field"><span>Icon on commands like .menu (blank = none)</span><input id="mcmd" maxlength="8" value="${esc(d.commandEmoji==='off'?'':d.commandEmoji)}"></label></div>
+  <div class="card"><div class="ch"><div><h2>My store tools</h2><p class="sub">${d.tools.length?esc(d.tools.join(', ')):'No tools added yet.'}</p></div><label class="sw"><input type="checkbox" id="minc" ${d.includeTools?'checked':''}><span></span></label></div>
+    <label class="field"><span>Reply text for these tools (optional)</span><textarea id="mtext" maxlength="1000">${esc(d.text)}</textarea></label></div>
+  <div class="pagehead"><div><h2>Custom words</h2><span class="pagehead-sub">Give a tool its own words, icon and text.</span></div><button type="button" class="btn" id="madd">${ic('plus',15)} Add words</button></div>
+  <div id="mlist">${d.items.map(row).join('')}</div>
+  <button type="button" class="btn pri" id="msave">Save mentions</button>`);
+  const bind=()=>$$('.mdel').forEach(b=>b.onclick=()=>b.closest('.mrow').remove());
+  bind();
+  $('#madd').onclick=()=>{$('#mlist').insertAdjacentHTML('beforeend',row({}));bind()};
+  $('#msave').onclick=()=>run(async()=>{
+    await api('/mentions','POST',{on:$('#mon').checked,emoji:val('memo'),delaySec:val('mdel2'),commandEmoji:val('mcmd'),includeTools:$('#minc').checked,text:val('mtext'),
+      items:$$('.mrow').map(r=>({words:$('.mw',r).value,emoji:$('.me',r).value,text:$('.mt',r).value}))});
+    toast('Mentions saved');vMentions();
+  });
+}
+
+/* ---------- vPost ---------- */
+async function vPost(){
+  const d=await api('/post');
+  const line=j=>!j?'No post sent yet.':`${j.running?'Sending':j.stopped?'Stopped':'Finished'}: ${j.sent} of ${j.total} groups sent, ${j.failed} failed, ${j.skipped} skipped. ${j.note}`;
+  main(`<div class="pagehead"><div><h1>Post to groups</h1><span class="pagehead-sub">One post goes to every group and mentions all members without showing tags.</span></div></div>${subBanner()}
+  <div class="card"><label class="field"><span>Your post</span><textarea id="ptx" maxlength="4000" rows="7"></textarea></label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn pri" id="psend">${ic('rocket',15)} Send to all groups</button><button type="button" class="btn danger" id="pstop">Stop</button></div>
+    <p class="hint" id="pst">${esc(line(d.job))}</p>
+    <p class="hint">There is a 10 second or longer gap between groups. For a photo or video, send it on WhatsApp with .post as the caption.</p></div>
+  <div class="card"><div class="ch"><div><h2>Only I can add group status</h2><p class="sub">Group statuses from other people are deleted. The bot must be admin.</p></div><label class="sw"><input type="checkbox" id="pbs" ${d.blockStatus?'checked':''}><span></span></label></div></div>`);
+  const tick=async()=>{if(!$('#pst'))return;const r=await api('/post');if(!$('#pst'))return;$('#pst').textContent=line(r.job);if(r.job?.running)setTimeout(tick,4000)};
+  if(d.job?.running)setTimeout(tick,4000);
+  $('#psend').onclick=()=>run(async()=>{const text=val('ptx');if(!await confirmBox('This posts to every group you are in and mentions all members.','Send post'))return;await api('/post','POST',{text});toast('Sending started');tick()});
+  $('#pstop').onclick=()=>run(async()=>{const r=await api('/post/stop','POST');toast(r.stopped?'Stopping':'Nothing to stop')});
+  $('#pbs').onchange=()=>run(async()=>{await api('/post/settings','POST',{blockStatus:$('#pbs').checked});toast('Saved')});
 }
 
 /* ---------- vHistory (User own history OR Super Admin platform history + traffic) ---------- */
@@ -1343,6 +1403,7 @@ function accountCard(x,pl,reload,epBase,isSup=false){
     <button class="btn sm" data-t="${x.id}" data-v="${x.active?0:1}">${x.active?'Suspend':'Activate'}</button>
     ${x.wa.state!=='none'?`<button class="btn sm" data-wa="${x.id}" data-n="${esc(x.username)}">Disconnect WA</button>`:''}
     <button class="btn sm" data-p="${x.id}">Password</button>
+    <button class="btn sm" data-ph="${x.id}" data-n="${esc(x.phone||'')}">WhatsApp number</button>
     <button class="btn danger sm" data-x="${x.id}" data-n="${esc(x.name)}" aria-label="Delete">${ic('trash',14)}</button>
   </div></div>`;
 }
@@ -1356,6 +1417,7 @@ function bindAccountActions(pl,reload,epBase,isSup=false){
   $$('[data-t]',m).forEach(b=>b.onclick=()=>run(async()=>{await api(`${epBase}/${b.dataset.t}/set`,'POST',{active:+b.dataset.v});reload()}));
   $$('[data-wa]',m).forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox(`Disconnect WhatsApp session for @${b.dataset.n}?`,'Disconnect WA',true)){await api(`/resellers/${b.dataset.wa}/disconnect`,'POST');toast('WhatsApp disconnected');reload()}}));
   $$('[data-p]',m).forEach(b=>b.onclick=()=>modal({title:'Reset password',html:'<label class="field"><span>New password</span><input id="np2" type="text" placeholder="min 6 characters"></label>',actions:[{label:'Cancel'},{label:'Save',cls:'pri',fn:async()=>{await api(`${epBase}/${b.dataset.p}/set`,'POST',{password:val('np2')});toast('Password changed')}}]}));
+  $$('[data-ph]',m).forEach(b=>b.onclick=()=>modal({title:'WhatsApp number',html:`<label class="field"><span>Number with country code</span><input id="nph" inputmode="numeric" value="${b.dataset.n}"></label>`,actions:[{label:'Cancel'},{label:'Save number',cls:'pri',fn:async()=>{await api(`/resellers/${b.dataset.ph}/set`,'POST',{phone:val('nph')});toast('Number saved');reload()}}]}));
   $$('[data-x]',m).forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox(`Delete ${b.dataset.n}? Their tools, stock, history and WhatsApp session are removed permanently.`,'Delete account',true)){await api(`${epBase}/${b.dataset.x}`,'DELETE');reload()}}));
 }
 
@@ -1364,7 +1426,7 @@ async function vResellers(){
   const [list,pl]=await Promise.all([api('/resellers'),api('/super/plans')]);
   main(`<div class="pagehead"><div><h1>My Resellers</h1><span class="pagehead-sub">Add resellers — each gets their own login, panel, and isolated WhatsApp bot.</span></div><button class="btn pri" id="nr">${ic('plus',17)} Add Reseller</button></div>${subBanner()}
   ${list.length?`<div class="pgrid">${list.map(x=>accountCard(x,pl,vResellers,'/resellers',false)).join('')}</div>`:`<div class="card">${empty('users','No resellers yet','Click Add Reseller to create a separate reseller account & WhatsApp bot.')}</div>`}`);
-  $('#nr').onclick=()=>{modal({title:'Add New Reseller',html:`<div class="grid2"><label class="field"><span>Full Name</span><input id="rn2" placeholder="e.g. Global Digital"></label><label class="field"><span>WhatsApp No. (optional)</span><input id="rph2" inputmode="numeric" placeholder="15551234567"></label></div><label class="field"><span>Custom Brand Name (optional — white-label)</span><input id="rbn" maxlength="40" placeholder="Shown in reseller panel & .menu"></label><div class="grid2"><label class="field"><span>Username</span><input id="ru2" autocapitalize="off"></label><label class="field"><span>Password</span><input id="rp2" type="text" placeholder="min 6 characters"></label></div>${planBody(pl,'r')}`,
+  $('#nr').onclick=()=>{modal({title:'Add New Reseller',html:`<div class="grid2"><label class="field"><span>Full Name</span><input id="rn2" placeholder="e.g. Global Digital"></label><label class="field"><span>WhatsApp No. (needed for reseller price)</span><input id="rph2" inputmode="numeric" placeholder="15551234567"></label></div><label class="field"><span>Custom Brand Name (optional — white-label)</span><input id="rbn" maxlength="40" placeholder="Shown in reseller panel & .menu"></label><div class="grid2"><label class="field"><span>Username</span><input id="ru2" autocapitalize="off"></label><label class="field"><span>Password</span><input id="rp2" type="text" placeholder="min 6 characters"></label></div>${planBody(pl,'r')}`,
     actions:[{label:'Cancel'},{label:'Create Reseller',cls:'pri',fn:async()=>{await api('/resellers','POST',{name:val('rn2'),phone:val('rph2'),brandName:val('rbn'),username:val('ru2'),password:val('rp2'),...planVal('r')});toast('Reseller created with separate panel & bot');vResellers()}}]});planBind('r')};
   bindAccountActions(pl,vResellers,'/resellers',false);
 }
@@ -1412,6 +1474,7 @@ async function openAddFileApp(groups,onSaved){
     <label class="field"><span>Download Link (URL) *</span><input id="afu" placeholder="https://www.mediafire.com/file/..."></label>
     <div class="grid2"><label class="field"><span>Price Group Dropdown *</span><select id="afg">${grpOpts}<option value="custom" ${!groups.length||pLastGroup==='custom'?'selected':''}>Custom Price…</option></select></label>
     <label class="field" id="afpWrap" style="display:${!groups.length||pLastGroup==='custom'?'block':'none'}"><span>Custom Price (${esc(me?.currency||'USD')})</span><input id="afp" type="number" step="any" min="0.01" inputmode="decimal" placeholder="2.00"></label></div>
+    <label class="field"><span>Reseller price (${esc(me?.currency||'USD')})</span><input id="afr" type="number" step="any" min="0" inputmode="decimal" placeholder="Same as client"></label>
     <div class="grid2"><label class="field"><span>Archive Password (optional)</span><input id="afpw" maxlength="100" placeholder="e.g. 123456"></label>
     <label class="field"><span>Notes (optional)</span><input id="afd" maxlength="300" placeholder="Model / version notes"></label></div>`,
     actions:[
@@ -1419,11 +1482,11 @@ async function openAddFileApp(groups,onSaved){
       {label:'Save & Add Another',cls:'pri',keep:true,fn:async()=>{
         const sel=val('afg');
         pLastGroup=sel;localStorage.setItem('ikp_last_pgroup',sel);
-        const payload={itemType:'file',name:val('afn'),fileUrl:val('afu'),filePassword:val('afpw'),description:val('afd')};
+        const payload={itemType:'file',name:val('afn'),fileUrl:val('afu'),filePassword:val('afpw'),description:val('afd'),resellerPrice:val('afr')};
         if(sel&&sel!=='custom')payload.priceGroupId=+sel;else payload.price=val('afp');
         await api('/products','POST',payload);
         toast('Paid file added! Ready for next link.');
-        $('#afn',m.el).value='';$('#afu',m.el).value='';$('#afpw',m.el).value='';$('#afd',m.el).value='';
+        $('#afn',m.el).value='';$('#afu',m.el).value='';$('#afpw',m.el).value='';$('#afd',m.el).value='';$('#afr',m.el).value='';
         $('#afn',m.el).focus();
         onSaved?.();
       }},
@@ -1439,12 +1502,12 @@ async function vProducts(){
   const files=all.filter(p=>p.item_type==='file');
   if(!pLastGroup&&groups.length)pLastGroup=String(groups[0].id);
 
-  const addTool=()=>{modal({title:'New Tool License',html:`<label class="field"><span>Name</span><input id="pn" maxlength="80" placeholder="e.g. Pro Tool License – 6 Hours"></label><label class="field"><span>Price (${esc(me?.currency||'USD')})</span><input id="pp" type="number" step="any" inputmode="decimal" min="0.01"></label>
+  const addTool=()=>{modal({title:'New Tool License',html:`<label class="field"><span>Name</span><input id="pn" maxlength="80" placeholder="e.g. Pro Tool License – 6 Hours"></label><div class="grid2"><label class="field"><span>Client price (${esc(me?.currency||'USD')})</span><input id="pp" type="number" step="any" inputmode="decimal" min="0.01"></label><label class="field"><span>Reseller price (${esc(me?.currency||'USD')})</span><input id="prp" type="number" step="any" inputmode="decimal" min="0" placeholder="Same as client"></label></div>
   <div style="font-size:12.5px;font-weight:600;color:var(--tx2);margin-bottom:7px">Validity Presets (Hours / Days)</div>
   <div class="chips" id="ptp"><button type="button" class="chip" data-td="0" data-th="0">No Limit</button>${DUR_PRESETS.map(x=>`<button type="button" class="chip" data-td="${x[1]}" data-th="${x[2]}">${x[0]}</button>`).join('')}</div>
   <div class="grid2"><label class="field"><span>Custom Days</span><input id="pd" type="number" inputmode="numeric" min="0" placeholder="0"></label><label class="field"><span>Custom Hours</span><input id="ph" type="number" inputmode="numeric" min="0" placeholder="0"></label></div>
   <label class="field"><span>Description (optional)</span><input id="pdsc" maxlength="300"></label>`,
-    actions:[{label:'Cancel'},{label:'Add tool',cls:'pri',fn:async()=>{await api('/products','POST',{itemType:'account',name:val('pn'),price:val('pp'),days:val('pd'),hours:val('ph'),description:val('pdsc')});toast('Tool added');vProducts();}}]});
+    actions:[{label:'Cancel'},{label:'Add tool',cls:'pri',fn:async()=>{await api('/products','POST',{itemType:'account',name:val('pn'),price:val('pp'),resellerPrice:val('prp'),days:val('pd'),hours:val('ph'),description:val('pdsc')});toast('Tool added');vProducts();}}]});
     $$('#ptp [data-td]').forEach(b=>b.onclick=()=>{$('#pd').value=b.dataset.td;$('#ph').value=b.dataset.th;$$('#ptp [data-td]').forEach(x=>x.classList.toggle('on',x===b))});
   };
 
@@ -1465,7 +1528,7 @@ async function vProducts(){
   </div>
 
   ${pTab==='accounts'
-    ?(accts.length?`<div class="pgrid">${accts.map(p=>{const tot=p.stock+p.sold,pct=tot?Math.round(p.stock/tot*100):0,dur=fmtDur(p.days,p.hours);return `<div class="card"><div class="ch" style="margin-bottom:6px"><div><h2>${esc(p.name)}</h2><p class="sub tnum">#${p.id} · ${money(p.price)}${dur?' / '+esc(dur):''}</p></div><span class="badge ${p.stock?'ok':'bad'}">${p.stock?p.stock+' in stock':'Out of stock'}</span></div>${p.description?`<p class="mut" style="font-size:13px">${esc(p.description)}</p>`:''}<div class="bar"><i style="width:${pct}%"></i></div><p class="mut tnum" style="font-size:12.5px">${p.sold} sold · ${p.stock} available</p><div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri sm" data-s="${p.id}" data-n="${esc(p.name)}">${ic('plus',14)} Add Stock</button><button class="btn danger sm" data-d="${p.id}" aria-label="Delete">${ic('trash',14)}</button></div></div>`}).join('')}</div>`:`<div class="card">${empty('box','No tools yet','Add the tools you rent out, then upload their account logins as stock.')}</div>`)
+    ?(accts.length?`<div class="pgrid">${accts.map(p=>{const tot=p.stock+p.sold,pct=tot?Math.round(p.stock/tot*100):0,dur=fmtDur(p.days,p.hours);return `<div class="card"><div class="ch" style="margin-bottom:6px"><div><h2>${esc(p.name)}</h2><p class="sub tnum">#${p.id}${dur?' · '+esc(dur):''}<br>Client ${money(p.price)} · Reseller ${money(p.reseller_price>0?p.reseller_price:p.price)}</p></div><span class="badge ${p.stock?'ok':'bad'}">${p.stock?p.stock+' in stock':'Out of stock'}</span></div>${p.description?`<p class="mut" style="font-size:13px">${esc(p.description)}</p>`:''}<div class="bar"><i style="width:${pct}%"></i></div><p class="mut tnum" style="font-size:12.5px">${p.sold} sold · ${p.stock} available</p><div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri sm" data-s="${p.id}" data-n="${esc(p.name)}">${ic('plus',14)} Add Stock</button><button class="btn sm" data-pr="${p.id}">Edit prices</button><button class="btn danger sm" data-d="${p.id}" aria-label="Delete">${ic('trash',14)}</button></div></div>`}).join('')}</div>`:`<div class="card">${empty('box','No tools yet','Add the tools you rent out, then upload their account logins as stock.')}</div>`)
     :`
     <div class="card"><div class="ch"><div><h2>Preset Price Groups (${groups.length})</h2><p class="sub">Set your category prices once so you only pick a group from the dropdown when adding files.</p></div>
       ${!groups.length?`<button type="button" class="btn sm" id="pgSeed">${ic('bolt',14)} Load Starter Presets ($2, $5, $10)</button>`:''}</div>
@@ -1488,6 +1551,7 @@ async function vProducts(){
         <label class="field" id="flpwBox" style="display:${useCustomPrice?'none':'block'}"><span>Archive Password (optional)</span><input id="flpw1" maxlength="100" placeholder="e.g. 123456"></label>
       </div>
       ${useCustomPrice?`<label class="field"><span>Archive Password (optional)</span><input id="flpw2" maxlength="100" placeholder="e.g. 123456"></label>`:''}
+      <label class="field"><span>Reseller price (${esc(me?.currency||'USD')})</span><input id="flr" type="number" step="any" min="0" inputmode="decimal" placeholder="Same as client"></label>
       <label class="field"><span>Notes / Description (optional)</span><input id="fld" maxlength="300" placeholder="Model, binary or extra info"></label>
       <button type="button" class="btn pri" id="fladd">${ic('plus',16)} Add File Link</button>
     </div>
@@ -1496,7 +1560,7 @@ async function vProducts(){
       <div class="searchwrap">${ic('search',16)}<input class="inp" id="fls" placeholder="Search file name, link, or price group…" value="${esc(pFileSearch)}"></div>
       <div class="list">${filteredFiles.map(p=>`<div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
         <div class="l" style="min-width:230px;flex:1">
-          <b style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>${esc(p.name)}</span> <span class="badge ok">${money(p.price)}</span>${p.price_group_name?`<span class="badge blue">${esc(p.price_group_name)}</span>`:''}<span class="badge">#${p.id}</span></b>
+          <b style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>${esc(p.name)}</span> <span class="badge ok">Client ${money(p.price)}</span><span class="badge">Reseller ${money(p.reseller_price>0?p.reseller_price:p.price)}</span>${p.price_group_name?`<span class="badge blue">${esc(p.price_group_name)}</span>`:''}<span class="badge">#${p.id}</span></b>
           <div style="margin-top:4px;word-break:break-all;font-size:12.5px"><a href="${esc(p.file_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--pri);text-decoration:underline">${esc(p.file_url)}</a></div>
           <span class="mut tnum" style="font-size:12px;display:block;margin-top:4px">${p.file_password?`🔑 Pass: <code>${esc(p.file_password)}</code> · `:''}${p.sold||0} sold${p.description?' · '+esc(p.description):''}</span>
         </div>
@@ -1515,6 +1579,7 @@ async function vProducts(){
   $$('[data-d]').forEach(b=>b.onclick=()=>run(async()=>{if(await confirmBox('This item will be removed from your store. Past orders stay in your history.','Delete',true)){await api('/products/'+b.dataset.d,'DELETE');vProducts()}}));
 
   if(pTab==='accounts'){
+    $$('[data-pr]').forEach(b=>b.onclick=()=>{const p=all.find(x=>String(x.id)===b.dataset.pr);modal({title:'Prices · '+p.name,html:`<div class="grid2"><label class="field"><span>Client price</span><input id="ec" type="number" step="any" min="0.01" value="${p.price}"></label><label class="field"><span>Reseller price</span><input id="er" type="number" step="any" min="0" value="${p.reseller_price||''}" placeholder="Same as client"></label></div>`,actions:[{label:'Cancel'},{label:'Save prices',cls:'pri',fn:async()=>{await api('/products/'+p.id,'PUT',{price:val('ec'),resellerPrice:val('er')});toast('Prices saved');vProducts()}}]})});
     $$('[data-s]').forEach(b=>b.onclick=()=>{const id=b.dataset.s;modal({title:'Add Stock · '+b.dataset.n,html:`<label class="field"><span>One account per line</span><textarea id="stx" placeholder="username:password&#10;username2:password2"></textarea><small id="scnt">0 valid lines</small></label>`,
       actions:[{label:'Cancel'},{label:'Add Stock',cls:'pri',fn:async()=>{const r=await api('/products/'+id+'/stock','POST',{text:val('stx')});if(!r.added){toast('No valid lines found','err');return false}toast(r.added+' accounts added');vProducts()}}]});
       $('#stx').oninput=()=>{const n=val('stx').split('\n').filter(l=>{const i=l.indexOf(':');return i>0&&i<l.length-1}).length;$('#scnt').textContent=n+' valid line'+(n===1?'':'s')}});
@@ -1564,13 +1629,14 @@ async function vProducts(){
         html:`<label class="field"><span>File / Model Name</span><input id="efn" maxlength="80" value="${esc(p.name)}"></label>
         <label class="field"><span>Download URL</span><input id="efu" value="${esc(p.file_url)}"></label>
         <div class="grid2"><label class="field"><span>Price Group</span><select id="efg"><option value="0">-- Keep Custom Price --</option>${eOpts}</select></label>
-        <label class="field"><span>Price (${esc(me?.currency||'USD')})</span><input id="efp" type="number" step="any" min="0.01" value="${esc(p.price)}"></label></div>
+        <label class="field"><span>Price (${esc(me?.currency||'USD')})</span><input id="efp" type="number" step="any" min="0.01" value="${esc(p.price)}"></label><label class="field"><span>Reseller price</span><input id="efr" type="number" step="any" min="0" value="${p.reseller_price||''}" placeholder="Same as client"></label></div>
         <div class="grid2"><label class="field"><span>Archive Password</span><input id="efpw" maxlength="100" value="${esc(p.file_password)}"></label>
         <label class="field"><span>Notes</span><input id="efd" maxlength="300" value="${esc(p.description)}"></label></div>`,
         actions:[{label:'Cancel'},{label:'Save Changes',cls:'pri',fn:async()=>{
           const pg=+val('efg');
           const pl={name:val('efn'),fileUrl:val('efu'),filePassword:val('efpw'),description:val('efd'),priceGroupId:pg};
           if(!pg)pl.price=val('efp');
+          pl.resellerPrice=val('efr');
           await api('/products/'+p.id,'PUT',pl);
           toast('Paid file updated');vProducts();
         }}],
@@ -1678,7 +1744,7 @@ async function vWallets(){
   <div class="list">${list.map(c=>`
     <div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
       <div class="l" style="min-width:210px">
-        <b style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><code>+${esc(c.phone)}</code>${c.label?`<span>${esc(c.label)}</span>`:''}<span class="badge ${c.active?'ok':'bad'}">${c.active?'Active':'Suspended'}</span></b>
+        <b style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><code>+${esc(c.phone)}</code>${c.label?`<span>${esc(c.label)}</span>`:''}<span class="badge ${c.active?'ok':'bad'}">${c.active?'Active':'Suspended'}</span><span class="badge ${c.is_reseller?'blue':''}">${c.is_reseller?'Reseller price':'Client price'}</span></b>
         <span class="mut tnum" style="font-size:12.5px;display:block;margin-top:3px">Balance: <b style="color:var(--tx)">${money(c.balance)}</b> · Added: ${money(c.total_added)} · Spent: ${money(c.total_spent)} · Orders: ${c.orders_count||0}</span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
