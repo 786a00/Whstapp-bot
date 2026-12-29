@@ -1303,25 +1303,37 @@ async function vSystem(){
 /* ---------- vMentions ---------- */
 async function vMentions(){
   const d=await api('/mentions');
-  const row=i=>`<div class="card mrow"><div class="grid2"><label class="field"><span>Words to watch (comma separated)</span><input class="mw" maxlength="300" value="${esc(i.words||'')}" placeholder="unlocktool, unlock tool"></label><label class="field"><span>Icon</span><input class="me" maxlength="8" value="${esc(i.emoji||'')}" placeholder="Same as default"></label></div><label class="field"><span>Reply text (optional)</span><textarea class="mt" maxlength="1000">${esc(i.text||'')}</textarea></label><button type="button" class="btn danger sm mdel">${ic('trash',14)} Remove</button></div>`;
-  main(`<div class="pagehead"><div><h1>Mentions</h1><span class="pagehead-sub">When a post names your tool, the bot pins an icon on it and can reply with your text.</span></div></div>${subBanner()}
-  <div class="card"><div class="ch"><div><h2>Auto mention</h2><p class="sub">Works in groups and private chats, including your own posts.</p></div><label class="sw"><input type="checkbox" id="mon" ${d.on?'checked':''}><span></span></label></div>
-    <div class="grid2"><label class="field"><span>Icon on tool posts</span><input id="memo" maxlength="8" value="${esc(d.emoji)}"></label><label class="field"><span>Wait before acting (seconds, minimum 10)</span><input id="mdel2" type="number" min="10" max="300" value="${d.delaySec}"></label></div>
+  let items=d.items;
+  main(`<div class="pagehead"><div><h1>Mentions</h1><span class="pagehead-sub">When a post names a tool, the bot pins an icon on it.</span></div></div>${subBanner()}
+  <div class="card"><div class="ch"><div><h2>Auto mention</h2><p class="sub">Works in groups and private chats.</p></div><label class="sw"><input type="checkbox" id="mon" ${d.on?'checked':''}><span></span></label></div>
+    <div class="grid2"><label class="field"><span>Icon</span><input id="memo" maxlength="8" value="${esc(d.emoji)}"></label><label class="field"><span>Wait before acting (seconds, minimum 10)</span><input id="mdel2" type="number" min="10" max="300" value="${d.delaySec}"></label></div>
     <label class="field"><span>Icon on commands like .menu (blank = none)</span><input id="mcmd" maxlength="8" value="${esc(d.commandEmoji==='off'?'':d.commandEmoji)}"></label></div>
-  <div class="card"><div class="ch"><div><h2>My store tools</h2><p class="sub">${d.tools.length?esc(d.tools.join(', ')):'No tools added yet.'}</p></div><label class="sw"><input type="checkbox" id="minc" ${d.includeTools?'checked':''}><span></span></label></div>
-    <label class="field"><span>Reply text for these tools (optional)</span><textarea id="mtext" maxlength="1000">${esc(d.text)}</textarea></label></div>
-  <div class="card"><div class="ch"><div><h2>Common tool names</h2><p class="sub">Unlock Tool, UMT Pro, CM2, Hydra, Z3X, EFT Pro, Miracle Box, Chimera, SP Flash Tool. Icon only, no reply text.</p></div><label class="sw"><input type="checkbox" id="mcom" ${d.includeCommon?'checked':''}><span></span></label></div></div>
-  <div class="pagehead"><div><h2>Custom words</h2><span class="pagehead-sub">Give a tool its own words, icon and text.</span></div><button type="button" class="btn" id="madd">${ic('plus',15)} Add words</button></div>
-  <div id="mlist">${d.items.map(row).join('')}</div>
-  <button type="button" class="btn pri" id="msave">Save mentions</button>`);
-  const bind=()=>$$('.mdel').forEach(b=>b.onclick=()=>b.closest('.mrow').remove());
-  bind();
-  $('#madd').onclick=()=>{$('#mlist').insertAdjacentHTML('beforeend',row({}));bind()};
-  $('#msave').onclick=()=>run(async()=>{
-    await api('/mentions','POST',{on:$('#mon').checked,emoji:val('memo'),delaySec:val('mdel2'),commandEmoji:val('mcmd'),includeTools:$('#minc').checked,includeCommon:$('#mcom').checked,text:val('mtext'),
-      items:$$('.mrow').map(r=>({words:$('.mw',r).value,emoji:$('.me',r).value,text:$('.mt',r).value}))});
-    toast('Mentions saved');vMentions();
+  <div class="card"><div class="ch"><div><h2>Add to my list</h2><p class="sub">Type one name, or several separated by commas. Each is saved as its own line.</p></div></div>
+    <label class="field"><span>Tool name</span><input id="mnew" maxlength="300" placeholder="DFT, TSM, Unlock Tool"></label>
+    <button type="button" class="btn pri" id="madd">${ic('plus',15)} Save to list</button></div>
+  <div class="card"><div class="ch"><div><h2 id="mcount"></h2></div></div><div class="list" id="mlist"></div></div>
+  <div class="card"><div class="ch"><div><h2>My store tools</h2><p class="sub">${d.tools.length?esc(d.tools.join(', ')):'No tools added yet.'}</p></div><label class="sw"><input type="checkbox" id="minc" ${d.includeTools?'checked':''}><span></span></label></div></div>
+  <div class="card"><div class="ch"><div><h2>Common tool names</h2><p class="sub">Unlock Tool, UMT Pro, CM2, Hydra, Z3X, EFT Pro, Miracle Box, Chimera, SP Flash Tool, TSM, DFT.</p></div><label class="sw"><input type="checkbox" id="mcom" ${d.includeCommon?'checked':''}><span></span></label></div></div>
+  <div class="card"><div class="ch"><div><h2>Also send a reply text</h2><p class="sub">Off means icon only. Your text stays saved.</p></div><label class="sw"><input type="checkbox" id="msr" ${d.sendReply?'checked':''}><span></span></label></div>
+    <label class="field"><span>Reply text for my store tools</span><textarea id="mtext" maxlength="1000">${esc(d.text)}</textarea></label></div>
+  <button type="button" class="btn pri" id="msave">Save settings</button>`);
+  const draw=()=>{
+    $('#mcount').textContent=`My saved list (${items.length})`;
+    $('#mlist').innerHTML=items.map((i,n)=>`<div class="row"><div class="l"><b>${esc(i.words)}</b></div><div class="r">${i.emoji?esc(i.emoji):''}<button type="button" class="btn danger sm" data-mx="${n}" aria-label="Remove">${ic('trash',14)}</button></div></div>`).join('')||empty('link','Nothing saved yet','Add a tool name above.');
+    $$('[data-mx]').forEach(b=>b.onclick=()=>run(async()=>{const next=items.filter((_,n)=>n!==+b.dataset.mx);await save(next);items=next;draw();toast('Removed')}));
+  };
+  const save=list=>api('/mentions','POST',{on:$('#mon').checked,emoji:val('memo'),delaySec:val('mdel2'),commandEmoji:val('mcmd'),includeTools:$('#minc').checked,includeCommon:$('#mcom').checked,sendReply:$('#msr').checked,text:val('mtext'),items:list});
+  $('#madd').onclick=()=>run(async()=>{
+    const have=new Set(items.map(i=>i.words.toLowerCase()));
+    const add=val('mnew').split(/[,\n]/).map(w=>w.trim()).filter(w=>w&&!have.has(w.toLowerCase())&&have.add(w.toLowerCase()));
+    if(!add.length)throw new Error('Type a new tool name');
+    const next=[...items,...add.map(words=>({words,emoji:'',text:''}))];
+    if(next.length>100)throw new Error('The list can hold 100 names');
+    await save(next);items=next;$('#mnew').value='';draw();toast('Saved to list');
   });
+  $('#mnew').onkeydown=e=>{if(e.key==='Enter')$('#madd').click()};
+  $('#msave').onclick=()=>run(async()=>{await save(items);toast('Settings saved')});
+  draw();
 }
 
 /* ---------- vPost ---------- */
