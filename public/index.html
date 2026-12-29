@@ -936,6 +936,7 @@ function navItems(){
     ['commands','Bot Studio','cmd','Bot App','Bot & Store'],
     ['post','Post to Groups','rocket','Post','Bot & Store'],
     ['mentions','Mentions','link','Mention','Bot & Store'],
+    ['chats','Chat Export','clock','Chats','Bot & Store'],
     ['learn','Learning Hub','book','Learn','Bot & Store'],
     ['links','Links','link','Links','Bot & Store'],
     ['products','Tools & Stock','box','Tools','Bot & Store'],
@@ -953,6 +954,7 @@ function navItems(){
     ['commands','Bot Studio','cmd','Bot App','Bot & Store'],
     ['post','Post to Groups','rocket','Post','Bot & Store'],
     ['mentions','Mentions','link','Mention','Bot & Store'],
+    ['chats','Chat Export','clock','Chats','Bot & Store'],
     ['learn','Learning Hub','book','Learn','Bot & Store'],
     ['links','Links','link','Links','Bot & Store'],
     ['history','Bot Activity','clock','History','Overview'],
@@ -967,6 +969,7 @@ function navItems(){
     ['commands','Bot Studio','cmd','Bot App','Bot & Store'],
     ['post','Post to Groups','rocket','Post','Bot & Store'],
     ['mentions','Mentions','link','Mention','Bot & Store'],
+    ['chats','Chat Export','clock','Chats','Bot & Store'],
     ['learn','Learning Hub','book','Learn','Bot & Store'],
     ['links','Links','link','Links','Bot & Store'],
     ['history','Bot Activity','clock','History','Overview'],
@@ -1040,7 +1043,7 @@ function shell(){
   startUpdateWatcher();
 }
 function setPill(s){const p=$('#wpill');if(!p)return;const isCooldown=s.state==='connected'&&(s.restrictedUntil||0)>Date.now();const m=isCooldown?['warn','Cooldown']:({connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting'],replaced:['bad','Conflict'],restricted:['bad','Restricted'],expired:['bad','Expired'],loggedout:['bad','Logged out']}[s.state]||['bad','Not linked']);p.className='pill '+m[0];const t=p.lastChild?.lastChild;if(t)t.textContent=m[1];else if(p.lastChild)p.lastChild.textContent=m[1];}
-const views={home:vHome,products:vProducts,soldout:vSoldOut,orders:vOrders,wallets:vWallets,links:vLinks,commands:vCommands,learn:vLearn,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans,themes:vThemes,system:vSystem,mentions:vMentions,post:vPost};
+const views={home:vHome,products:vProducts,soldout:vSoldOut,orders:vOrders,wallets:vWallets,links:vLinks,commands:vCommands,learn:vLearn,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans,themes:vThemes,system:vSystem,mentions:vMentions,post:vPost,chats:vChats};
 function render(){
   const items=navItems();
   const r=(location.hash.replace('#/','')||'home'),cur=items.find(i=>i[0]===r)||items[0],ok=cur[0];
@@ -1306,7 +1309,7 @@ async function vMentions(){
   let items=d.items;
   main(`<div class="pagehead"><div><h1>Mentions</h1><span class="pagehead-sub">When a post names a tool, the bot pins an icon on it.</span></div></div>${subBanner()}
   <div class="card"><div class="ch"><div><h2>Auto mention</h2><p class="sub">Works in groups and private chats.</p></div><label class="sw"><input type="checkbox" id="mon" ${d.on?'checked':''}><span></span></label></div>
-    <div class="grid2"><label class="field"><span>Icon</span><input id="memo" maxlength="8" value="${esc(d.emoji)}"></label><label class="field"><span>Wait before acting (seconds, minimum 10)</span><input id="mdel2" type="number" min="10" max="300" value="${d.delaySec}"></label></div>
+    <div class="grid2"><label class="field"><span>Icon</span><input id="memo" maxlength="8" value="${esc(d.emoji)}"></label><label class="field"><span>Wait before acting (seconds, minimum 3)</span><input id="mdel2" type="number" min="3" max="300" value="${d.reactSec}"></label></div>
     <label class="field"><span>Icon on commands like .menu (blank = none)</span><input id="mcmd" maxlength="8" value="${esc(d.commandEmoji==='off'?'':d.commandEmoji)}"></label></div>
   <div class="card"><div class="ch"><div><h2>Add to my list</h2><p class="sub">Type one name, or several separated by commas. Each is saved as its own line.</p></div></div>
     <label class="field"><span>Tool name</span><input id="mnew" maxlength="300" placeholder="DFT, TSM, Unlock Tool"></label>
@@ -1322,7 +1325,7 @@ async function vMentions(){
     $('#mlist').innerHTML=items.map((i,n)=>`<div class="row"><div class="l"><b>${esc(i.words)}</b></div><div class="r">${i.emoji?esc(i.emoji):''}<button type="button" class="btn danger sm" data-mx="${n}" aria-label="Remove">${ic('trash',14)}</button></div></div>`).join('')||empty('link','Nothing saved yet','Add a tool name above.');
     $$('[data-mx]').forEach(b=>b.onclick=()=>run(async()=>{const next=items.filter((_,n)=>n!==+b.dataset.mx);await save(next);items=next;draw();toast('Removed')}));
   };
-  const save=list=>api('/mentions','POST',{on:$('#mon').checked,emoji:val('memo'),delaySec:val('mdel2'),commandEmoji:val('mcmd'),includeTools:$('#minc').checked,includeCommon:$('#mcom').checked,sendReply:$('#msr').checked,text:val('mtext'),items:list});
+  const save=list=>api('/mentions','POST',{on:$('#mon').checked,emoji:val('memo'),reactSec:val('mdel2'),commandEmoji:val('mcmd'),includeTools:$('#minc').checked,includeCommon:$('#mcom').checked,sendReply:$('#msr').checked,text:val('mtext'),items:list});
   $('#madd').onclick=()=>run(async()=>{
     const have=new Set(items.map(i=>i.words.toLowerCase()));
     const add=val('mnew').split(/[,\n]/).map(w=>w.trim()).filter(w=>w&&!have.has(w.toLowerCase())&&have.add(w.toLowerCase()));
@@ -1351,6 +1354,17 @@ async function vPost(){
   $('#psend').onclick=()=>run(async()=>{const text=val('ptx');if(!await confirmBox('This posts to every group you are in and mentions all members.','Send post'))return;await api('/post','POST',{text});toast('Sending started');tick()});
   $('#pstop').onclick=()=>run(async()=>{const r=await api('/post/stop','POST');toast(r.stopped?'Stopping':'Nothing to stop')});
   $('#pbs').onchange=()=>run(async()=>{await api('/post/settings','POST',{blockStatus:$('#pbs').checked});toast('Saved')});
+}
+
+/* ---------- vChats ---------- */
+async function vChats(){
+  const d=await api('/chats');
+  main(`<div class="pagehead"><div><h1>Chat export</h1><span class="pagehead-sub">Your own WhatsApp chats, as a page that looks like WhatsApp.</span></div></div>${subBanner()}
+  <div class="card"><div class="ch"><div><h2>Save my chats</h2><p class="sub">Saving starts when you turn this on; older messages are not included. Disappearing and view-once messages are never saved. Photos and files show as labels.</p></div><label class="sw"><input type="checkbox" id="con" ${d.on?'checked':''}><span></span></label></div></div>
+  <div class="card"><div class="ch"><div><h2>Saved chats (${d.chats.length})</h2></div>${d.chats.length?`<button type="button" class="btn danger sm" id="cclear">Delete all saved chats</button>`:''}</div>
+    <div class="list">${d.chats.map(c=>`<div class="row"><div class="l"><b>${esc(c.title)}</b><span class="mut">${c.count} messages · ${fdt(c.last)}</span></div><div class="r"><a class="btn sm" href="/api/chats/export?jid=${encodeURIComponent(c.jid)}" download>Export</a></div></div>`).join('')||empty('clock','No saved chats yet','Turn saving on. New messages will appear here.')}</div></div>`);
+  $('#con').onchange=()=>run(async()=>{await api('/chats/settings','POST',{on:$('#con').checked});toast('Saved')});
+  if($('#cclear'))$('#cclear').onclick=()=>run(async()=>{if(await confirmBox('All saved chat text is removed from the server. Your WhatsApp is not changed.','Delete saved chats',true)){await api('/chats','DELETE');vChats()}});
 }
 
 /* ---------- vHistory (User own history OR Super Admin platform history + traffic) ---------- */
