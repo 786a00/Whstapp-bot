@@ -1310,6 +1310,7 @@ async function vMentions(){
     <label class="field"><span>Icon on commands like .menu (blank = none)</span><input id="mcmd" maxlength="8" value="${esc(d.commandEmoji==='off'?'':d.commandEmoji)}"></label></div>
   <div class="card"><div class="ch"><div><h2>My store tools</h2><p class="sub">${d.tools.length?esc(d.tools.join(', ')):'No tools added yet.'}</p></div><label class="sw"><input type="checkbox" id="minc" ${d.includeTools?'checked':''}><span></span></label></div>
     <label class="field"><span>Reply text for these tools (optional)</span><textarea id="mtext" maxlength="1000">${esc(d.text)}</textarea></label></div>
+  <div class="card"><div class="ch"><div><h2>Common tool names</h2><p class="sub">Unlock Tool, UMT Pro, CM2, Hydra, Z3X, EFT Pro, Miracle Box, Chimera, SP Flash Tool. Icon only, no reply text.</p></div><label class="sw"><input type="checkbox" id="mcom" ${d.includeCommon?'checked':''}><span></span></label></div></div>
   <div class="pagehead"><div><h2>Custom words</h2><span class="pagehead-sub">Give a tool its own words, icon and text.</span></div><button type="button" class="btn" id="madd">${ic('plus',15)} Add words</button></div>
   <div id="mlist">${d.items.map(row).join('')}</div>
   <button type="button" class="btn pri" id="msave">Save mentions</button>`);
@@ -1317,7 +1318,7 @@ async function vMentions(){
   bind();
   $('#madd').onclick=()=>{$('#mlist').insertAdjacentHTML('beforeend',row({}));bind()};
   $('#msave').onclick=()=>run(async()=>{
-    await api('/mentions','POST',{on:$('#mon').checked,emoji:val('memo'),delaySec:val('mdel2'),commandEmoji:val('mcmd'),includeTools:$('#minc').checked,text:val('mtext'),
+    await api('/mentions','POST',{on:$('#mon').checked,emoji:val('memo'),delaySec:val('mdel2'),commandEmoji:val('mcmd'),includeTools:$('#minc').checked,includeCommon:$('#mcom').checked,text:val('mtext'),
       items:$$('.mrow').map(r=>({words:$('.mw',r).value,emoji:$('.me',r).value,text:$('.mt',r).value}))});
     toast('Mentions saved');vMentions();
   });
