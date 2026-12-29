@@ -97,11 +97,14 @@ cmd({ name: 'balance', alias: ['bal', 'wallet', 'account'], category: ST, cooldo
   );
 }});
 
+const forBuyer = (c, acc, list) => (acc ? list.map(p => D.priceFor(c.admin.id, p, acc.phone, c.customerPhone)) : list);
+
 cmd({ name: 'store', alias: ['tools', 'rent'], category: ST, cooldownMs: 1000, desc: 'Browse available tools & pricing', run: c => {
   const raw = db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id);
-  const list = raw.filter(p => p.item_type === 'file' || D.stockCount(p.id) > 0);
-  if (!list.length) return c.reply('No tools or files are currently in stock.');
+  const inStock = raw.filter(p => p.item_type === 'file' || D.stockCount(p.id) > 0);
+  if (!inStock.length) return c.reply('No tools or files are currently in stock.');
   const acc = !c.isGroup ? resolveCtxAccount(c) : null;
+  const list = forBuyer(c, acc, inStock);
   const header = acc
     ? `🛒 *Available Tools & Files*\n💳 *Your Account (+${acc.phone}) Balance:* *${config.money(acc.balance)}*\n\n`
     : '🛒 *Available Tools & Files*\n\n';
@@ -127,11 +130,12 @@ cmd({ name: 'files', alias: ['paidfiles', 'buyfile'], category: ST, cooldownMs: 
   if (!list.length) return c.reply('No paid file links are currently available.');
   const acc = resolveCtxAccount(c);
   if (!acc) return c.reply('❌ Could not resolve your WhatsApp phone account.');
-  c.markBuyOpen({ choices: list.map(p => ({ id: p.id, name: p.name, price: p.price })) });
+  const priced = forBuyer(c, acc, list);
+  c.markBuyOpen({ choices: priced.map(p => ({ id: p.id, name: p.name, price: p.price })) });
   c.reply(
     `📁 *Paid File Links Store*\n` +
     `📱 Account: *+${acc.phone}* · 💰 Balance: *${config.money(acc.balance)}*\n\n` +
-    list.map((p, idx) => {
+    priced.map((p, idx) => {
       const ready = acc.balance + 1e-9 >= p.price;
       return `*${idx + 1}.* ${p.name} — *${config.money(p.price)}*\n   📁 Instant Link${ready ? ' · ⚡ Ready with Wallet' : ` · Need +${config.money(Math.max(0, p.price - acc.balance))}`}`;
     }).join('\n\n') +
@@ -144,7 +148,7 @@ cmd({ name: 'buy', category: ST, cooldownMs: 200, desc: 'Select a tool or file t
   const acc = resolveCtxAccount(c);
   if (!acc) return c.reply('❌ Could not resolve your WhatsApp phone account.');
 
-  const allList = db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id);
+  const allList = forBuyer(c, acc, db.prepare('SELECT * FROM products WHERE admin_id=? AND active=1 ORDER BY id').all(c.admin.id));
   const availList = allList.filter(p => p.item_type === 'file' || D.stockCount(p.id) > 0);
   if (!allList.length) return c.reply('No tools or files are currently available in the store.');
 
