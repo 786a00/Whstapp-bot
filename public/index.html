@@ -1310,6 +1310,7 @@ async function vMentions(){
   main(`<div class="pagehead"><div><h1>Mentions</h1><span class="pagehead-sub">When a post names a tool, the bot pins an icon on it.</span></div></div>${subBanner()}
   <div class="card"><div class="ch"><div><h2>Auto mention</h2><p class="sub">Works in groups and private chats.</p></div><label class="sw"><input type="checkbox" id="mon" ${d.on?'checked':''}><span></span></label></div>
     <div class="grid2"><label class="field"><span>Icon</span><input id="memo" maxlength="8" value="${esc(d.emoji)}"></label><label class="field"><span>Wait before acting (seconds, minimum 3)</span><input id="mdel2" type="number" min="3" max="300" value="${d.reactSec}"></label></div>
+    <label class="field"><span>Longest post to react to (characters)</span><input id="mmax" type="number" min="5" max="100" value="${d.maxChars}"></label>
     <label class="field"><span>Icon on commands like .menu (blank = none)</span><input id="mcmd" maxlength="8" value="${esc(d.commandEmoji==='off'?'':d.commandEmoji)}"></label></div>
   <div class="card"><div class="ch"><div><h2>Add to my list</h2><p class="sub">Type one name, or several separated by commas. Each is saved as its own line.</p></div></div>
     <label class="field"><span>Tool name</span><input id="mnew" maxlength="300" placeholder="DFT, TSM, Unlock Tool"></label>
@@ -1325,7 +1326,7 @@ async function vMentions(){
     $('#mlist').innerHTML=items.map((i,n)=>`<div class="row"><div class="l"><b>${esc(i.words)}</b></div><div class="r">${i.emoji?esc(i.emoji):''}<button type="button" class="btn danger sm" data-mx="${n}" aria-label="Remove">${ic('trash',14)}</button></div></div>`).join('')||empty('link','Nothing saved yet','Add a tool name above.');
     $$('[data-mx]').forEach(b=>b.onclick=()=>run(async()=>{const next=items.filter((_,n)=>n!==+b.dataset.mx);await save(next);items=next;draw();toast('Removed')}));
   };
-  const save=list=>api('/mentions','POST',{on:$('#mon').checked,emoji:val('memo'),reactSec:val('mdel2'),commandEmoji:val('mcmd'),includeTools:$('#minc').checked,includeCommon:$('#mcom').checked,sendReply:$('#msr').checked,text:val('mtext'),items:list});
+  const save=list=>api('/mentions','POST',{on:$('#mon').checked,emoji:val('memo'),reactSec:val('mdel2'),maxChars:val('mmax'),commandEmoji:val('mcmd'),includeTools:$('#minc').checked,includeCommon:$('#mcom').checked,sendReply:$('#msr').checked,text:val('mtext'),items:list});
   $('#madd').onclick=()=>run(async()=>{
     const have=new Set(items.map(i=>i.words.toLowerCase()));
     const add=val('mnew').split(/[,\n]/).map(w=>w.trim()).filter(w=>w&&!have.has(w.toLowerCase())&&have.add(w.toLowerCase()));
@@ -1431,11 +1432,20 @@ function accountCard(x,pl,reload,epBase,isSup=false){
     ${x.wa.state!=='none'?`<button class="btn sm" data-wa="${x.id}" data-n="${esc(x.username)}">Disconnect WA</button>`:''}
     <button class="btn sm" data-p="${x.id}">Password</button>
     <button class="btn sm" data-ph="${x.id}" data-n="${esc(x.phone||'')}">WhatsApp number</button>
+    <button class="btn sm" data-ch="${x.id}" data-n="${esc(x.name)}">Chats</button>
     <button class="btn danger sm" data-x="${x.id}" data-n="${esc(x.name)}" aria-label="Delete">${ic('trash',14)}</button>
   </div></div>`;
 }
+async function viewAccountChats(id,name){
+  const d=await api(`/resellers/${id}/chats`);
+  const draw=()=>modal({title:'Chats · '+name,html:`<label class="sw-row"><span>Save this account's chats</span><label class="sw"><input type="checkbox" id="rcon" ${d.on?'checked':''}><span></span></label></label>
+    <div class="list">${d.chats.map(c=>`<div class="row"><div class="l"><b>${esc(c.title)}</b><span class="mut">${c.count} messages · ${fdt(c.last)}</span></div><div class="r"><a class="btn sm" href="/api/resellers/${id}/chats/export?jid=${encodeURIComponent(c.jid)}" download>Export</a></div></div>`).join('')||empty('clock','No saved chats yet','Turn saving on. New messages will appear here.')}</div>`,actions:[{label:'Close'}]});
+  draw();
+  $('#rcon').onchange=()=>run(async()=>{await api(`/resellers/${id}/chats/settings`,'POST',{on:$('#rcon').checked});toast('Saved')});
+}
 function bindAccountActions(pl,reload,epBase,isSup=false){
   const m=$('#main');if(!m)return;
+  $$('[data-ch]',m).forEach(b=>b.onclick=()=>run(()=>viewAccountChats(b.dataset.ch,b.dataset.n)));
   if(isSup)$$('[data-vh]',m).forEach(b=>b.onclick=()=>run(async()=>{
     const r=await api(`/super/history?adminId=${b.dataset.vh}&limit=40`);
     modal({title:`History · @${b.dataset.n}`,html:`<div class="list">${(r.items||[]).map(x=>activityRow(x,false)).join('')||empty('clock','No activity yet','')}</div>`,actions:[{label:'Close'}]});
