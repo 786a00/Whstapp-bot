@@ -457,7 +457,7 @@ cmd({ name: 'update', alias: ['notice'], category: G, owner: true, desc: 'Send a
   await reportBroadcastResult(c, summary);
 }});
 
-cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, noReact: true, desc: 'Reply to a post (in your Channel or a group) with .forward to send that exact post to every group', run: async c => {
+cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, desc: 'Reply to a post (in your Channel or a group) with .forward to send that exact post to every group', run: async c => {
   // Status messages from a Channel or group go to your own private chat, so followers/members never see them.
   const selfNum = c.num(c.sock.user?.id || '');
   const isPublic = c.isGroup || c.from.endsWith('@newsletter');

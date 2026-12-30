@@ -77,3 +77,16 @@ cmd({ name: 'logout', category: O, owner: true, desc: 'Disconnect the bot from t
   await c.reply('👋 Logging out. Open the website to reconnect.');
   setTimeout(() => sessions.logout(c.session.id), 1000);
 }});
+
+cmd({ name: 'shutdown', category: 'general', owner: true, desc: 'Stop the bot without unlinking WhatsApp (send in your DM)', run: async c => {
+  if (c.isGroup || c.from.endsWith('@newsletter')) return c.reply(`Send ${c.prefix}shutdown in your private chat.`);
+  c.settings.shutdown = true;
+  c.save();
+  await c.reply(`🔴 Bot stopped. WhatsApp stays linked. Send ${c.prefix}start here to turn it on.`);
+}});
+
+cmd({ name: 'start', category: 'general', owner: true, desc: 'Turn the bot back on after shutdown', run: async c => {
+  c.settings.shutdown = false;
+  c.save();
+  await c.reply('🟢 Bot is running.');
+}});
