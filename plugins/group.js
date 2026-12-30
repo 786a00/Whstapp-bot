@@ -432,40 +432,53 @@ cmd({ name: 'setrules', category: G, owner: true, desc: 'Update the Group/Channe
   c.reply('✅ Rules notice updated.');
 }});
 
-cmd({ name: 'update', alias: ['notice'], category: G, owner: true, desc: 'Reply to a post with .update to forward it to every group, or run .update [tag] for a rules/announcement broadcast', run: async c => {
+cmd({ name: 'update', alias: ['notice'], category: G, owner: true, desc: 'Send a violation & rules notice to all groups (use .update tag to mention everyone)', run: async c => {
   if ((c.session?.restrictedUntil || 0) > Date.now()) {
     return c.reply('⏳ WhatsApp account is in a temporary restriction cooldown. Broadcast paused to protect your account.');
   }
   c.session.locks ||= new Set();
   if (c.session.locks.has('broadcast')) return c.reply('⏳ A broadcast is already running. Please wait for it to finish.');
   c.session.locks.add('broadcast');
+  let r;
   try {
-    const ci = c.m.message?.extendedTextMessage?.contextInfo;
-    if (ci?.quotedMessage) {
-      // Replying to a channel (or group) post with .update re-sends that exact post to every group.
-      const r = await broadcastQuoted({
-        sock: c.sock, session: c.session, quoted: ci.quotedMessage,
-        quotedKey: { remoteJid: c.from, id: ci.stanzaId, participant: ci.participant },
-        channelLink: c.settings.rules.channelLink,
-      });
-      if (!r.total) return c.reply('ℹ️ No group found to post in.');
-      const summary = `📢 Post forwarded to *${r.sentCount}/${r.total}* group(s)${r.aborted ? ' _(stopped early due to WhatsApp safety/restriction check)_' : ''}.`;
-      return reportBroadcastResult(c, summary);
-    }
     const escP = c.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     let body = c.text.replace(new RegExp('^' + escP + '(?:update|notice)\\s*', 'i'), '').trim();
     const tagAll = /^tag(?:\s|$)/i.test(body);
     if (tagAll) body = body.replace(/^tag\s*/i, '').trim();
-    const r = await publishRules({
+    r = await publishRules({
       sock: c.sock, session: c.session, rules: c.settings.rules, target: 'all_groups',
       updateText: body, includeRule: true, tagAll,
     });
-    if (!r.sentCount) return c.reply('ℹ️ No group found to post in.');
-    const summary = `📢 Violation & Rules Notice sent to *${r.sentCount}/${r.total}* group(s)${tagAll ? ' (members tagged)' : ''}${r.aborted ? ' _(stopped early due to WhatsApp safety/restriction check)_' : ''}.`;
-    await reportBroadcastResult(c, summary);
   } finally {
     c.session.locks.delete('broadcast');
   }
+  if (!r.sentCount) return c.reply('ℹ️ No group found to post in.');
+  const summary = `📢 Violation & Rules Notice sent to *${r.sentCount}/${r.total}* group(s)${r.tagAll ? ' (members tagged)' : ''}${r.aborted ? ' _(stopped early due to WhatsApp safety/restriction check)_' : ''}.`;
+  await reportBroadcastResult(c, summary);
+}});
+
+cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, desc: 'Reply to a post (in your Channel or a group) with .forward to send that exact post to every group', run: async c => {
+  if ((c.session?.restrictedUntil || 0) > Date.now()) {
+    return c.reply('⏳ WhatsApp account is in a temporary restriction cooldown. Broadcast paused to protect your account.');
+  }
+  const ci = c.m.message?.extendedTextMessage?.contextInfo;
+  if (!ci?.quotedMessage) return c.reply(`Reply to the post you want to send, with just ${c.prefix}forward as your reply.`);
+  c.session.locks ||= new Set();
+  if (c.session.locks.has('broadcast')) return c.reply('⏳ A broadcast is already running. Please wait for it to finish.');
+  c.session.locks.add('broadcast');
+  let r;
+  try {
+    r = await broadcastQuoted({
+      sock: c.sock, session: c.session, quoted: ci.quotedMessage,
+      quotedKey: { remoteJid: c.from, id: ci.stanzaId, participant: ci.participant },
+      channelLink: c.settings.rules.channelLink,
+    });
+  } finally {
+    c.session.locks.delete('broadcast');
+  }
+  if (!r.total) return c.reply('ℹ️ No group found to post in.');
+  const summary = `📢 Post forwarded to *${r.sentCount}/${r.total}* group(s)${r.aborted ? ' _(stopped early due to WhatsApp safety/restriction check)_' : ''}.`;
+  await reportBroadcastResult(c, summary);
 }});
 
 cmd({ name: 'postupdate', alias: ['postchannel'], category: G, owner: true, desc: 'Post an update + rules to a Group or Channel', run: async c => {
