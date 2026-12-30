@@ -457,28 +457,41 @@ cmd({ name: 'update', alias: ['notice'], category: G, owner: true, desc: 'Send a
   await reportBroadcastResult(c, summary);
 }});
 
-cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, desc: 'Reply to a post (in your Channel or a group) with .forward to send that exact post to every group', run: async c => {
+cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, noReact: true, desc: 'Reply to a post (in your Channel or a group) with .forward to send that exact post to every group', run: async c => {
+  // Status messages from a Channel or group go to your own private chat, so followers/members never see them.
+  const selfNum = c.num(c.sock.user?.id || '');
+  const isPublic = c.isGroup || c.from.endsWith('@newsletter');
+  const tell = text => (isPublic && selfNum)
+    ? c.sock.sendMessage(selfNum + '@s.whatsapp.net', { text }).catch(e => console.error('[forward] notify:', e?.message || e))
+    : c.reply(text);
+
   if ((c.session?.restrictedUntil || 0) > Date.now()) {
-    return c.reply('⏳ WhatsApp account is in a temporary restriction cooldown. Broadcast paused to protect your account.');
+    return tell('⏳ WhatsApp account is in a temporary restriction cooldown. Broadcast paused to protect your account.');
   }
-  const ci = c.m.message?.extendedTextMessage?.contextInfo;
-  if (!ci?.quotedMessage) return c.reply(`Reply to the post you want to send, with just ${c.prefix}forward as your reply.`);
+  const msg = c.m.message?.ephemeralMessage?.message || c.m.message;
+  const ci = msg?.extendedTextMessage?.contextInfo;
+  if (!ci?.quotedMessage) return tell(`Reply to the post you want to send, with just ${c.prefix}forward as your reply.`);
   c.session.locks ||= new Set();
-  if (c.session.locks.has('broadcast')) return c.reply('⏳ A broadcast is already running. Please wait for it to finish.');
+  if (c.session.locks.has('broadcast')) return tell('⏳ A broadcast is already running. Please wait for it to finish.');
   c.session.locks.add('broadcast');
   let r;
   try {
+    await tell('📤 Forwarding started…');
     r = await broadcastQuoted({
       sock: c.sock, session: c.session, quoted: ci.quotedMessage,
       quotedKey: { remoteJid: c.from, id: ci.stanzaId, participant: ci.participant },
       channelLink: c.settings.rules.channelLink,
     });
+  } catch (e) {
+    console.error('[forward]', e);
+    return tell(`❌ Forward failed: ${e.message || e}`);
   } finally {
     c.session.locks.delete('broadcast');
   }
-  if (!r.total) return c.reply('ℹ️ No group found to post in.');
-  const summary = `📢 Post forwarded to *${r.sentCount}/${r.total}* group(s)${r.aborted ? ' _(stopped early due to WhatsApp safety/restriction check)_' : ''}.`;
-  await reportBroadcastResult(c, summary);
+  if (!r.total) return tell('ℹ️ No group found to post in.');
+  let summary = `📢 Post forwarded to *${r.sentCount}/${r.total}* group(s)${r.aborted ? ' _(stopped early due to WhatsApp safety/restriction check)_' : ''}.`;
+  if (r.failed.length) summary += `\nFailed: ${r.failed.length} (last error: ${r.failed[r.failed.length - 1]})`;
+  await tell(summary);
 }});
 
 cmd({ name: 'postupdate', alias: ['postchannel'], category: G, owner: true, desc: 'Post an update + rules to a Group or Channel', run: async c => {
