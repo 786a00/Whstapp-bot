@@ -943,6 +943,7 @@ function navItems(){
     ['soldout','Sold Out','receipt','Sold Out','Bot & Store'],
     ['orders','Orders','receipt','Orders','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
+    ['supplier','API Services','link','API','Bot & Store'],
     ['plans','Plans','layers','Plans','Administration'],
     ['themes','Themes','palette','Themes','Settings'],
     ['system','System','bolt','System','Settings'],
@@ -962,6 +963,7 @@ function navItems(){
     ['soldout','Sold Out','receipt','Sold Out','Bot & Store'],
     ['orders','Orders','receipt','Orders','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
+    ['supplier','API Services','link','API','Bot & Store'],
   ];
   return [
     ['home','Dashboard','home','Home','Overview'],
@@ -977,6 +979,7 @@ function navItems(){
     ['soldout','Sold Out','receipt','Sold Out','Bot & Store'],
     ['orders','Orders','receipt','Orders','Bot & Store'],
     ['payments','Gateways','wallet','Pay','Bot & Store'],
+    ['supplier','API Services','link','API','Bot & Store'],
   ];
 }
 function openProfileModal(){
@@ -1043,7 +1046,7 @@ function shell(){
   startUpdateWatcher();
 }
 function setPill(s){const p=$('#wpill');if(!p)return;const isCooldown=s.state==='connected'&&(s.restrictedUntil||0)>Date.now();const m=isCooldown?['warn','Cooldown']:({connected:['ok','Connected'],qr:['warn','Scan QR'],pairing:['warn','Enter code'],connecting:['warn','Connecting'],closed:['warn','Reconnecting'],replaced:['bad','Conflict'],restricted:['bad','Restricted'],expired:['bad','Expired'],loggedout:['bad','Logged out']}[s.state]||['bad','Not linked']);p.className='pill '+m[0];const t=p.lastChild?.lastChild;if(t)t.textContent=m[1];else if(p.lastChild)p.lastChild.textContent=m[1];}
-const views={home:vHome,products:vProducts,soldout:vSoldOut,orders:vOrders,wallets:vWallets,links:vLinks,commands:vCommands,learn:vLearn,history:vHistory,payments:vPayments,resellers:vResellers,admins:vAdmins,plans:vPlans,themes:vThemes,system:vSystem,mentions:vMentions,post:vPost,chats:vChats};
+const views={home:vHome,products:vProducts,soldout:vSoldOut,orders:vOrders,wallets:vWallets,links:vLinks,commands:vCommands,learn:vLearn,history:vHistory,payments:vPayments,supplier:vSupplier,resellers:vResellers,admins:vAdmins,plans:vPlans,themes:vThemes,system:vSystem,mentions:vMentions,post:vPost,chats:vChats};
 function render(){
   const items=navItems();
   const r=(location.hash.replace('#/','')||'home'),cur=items.find(i=>i[0]===r)||items[0],ok=cur[0];
@@ -1931,6 +1934,37 @@ async function vLinks(){
       vLinks();
     }
   }));
+}
+async function vSupplier(){
+  const sup=me.role==='super';
+  const mine=await api('/supplier/me');
+  const shared=mine.shared?`<div class="card"><h2>Admin services</h2><p class="sub">Credit balance: <b>${esc(mine.balance)}</b></p>${mine.services.map(x=>`<p>${esc(x.name)} · ${esc(x.price)} credit</p>`).join('')||'<p class="sub">Your own API is in use, or no service is available yet.</p>'}</div>`:'';
+  let d;
+  if(sup||me.running)d=await api('/supplier');else{main(`<div class="pagehead"><div><h1>API Services</h1></div></div>${shared||'<div class="card"><p class="sub">Ask the admin for service access.</p></div>'}`);return}
+  main(`<div class="pagehead"><div><h1>API Services</h1><span class="pagehead-sub">Connect your supplier (Dhru Fusion API), then choose which services .service offers.</span></div></div>
+  ${shared}<div class="card"><label class="field"><span>API URL</span><input id="su" value="${esc(d.url)}" placeholder="https://supplier.com" autocomplete="off"></label>
+  <label class="field"><span>Username</span><input id="sn" value="${esc(d.username)}" autocomplete="off"></label>
+  <label class="field"><span>API Access Key</span><input id="sk" type="password" autocomplete="new-password" placeholder="${d.connected?'saved (leave blank to keep)':'Enter API key'}"></label>
+  <button type="button" class="btn pri" id="sc">Connect & load services</button></div>
+  <div class="card" id="sl"><p class="sub">${d.allowed.length} service(s) allowed. Press the button above to view or change them.</p></div>${sup?'<div class="card" id="su-users"></div>':''}`);
+  if(sup){
+    const drawUsers=async()=>{
+      const {users}=await api('/supplier/users');
+      $('#su-users').innerHTML=`<h2>Resellers & users: my API access</h2><p class="sub">Tick to allow your services, then add credit (use a minus number to deduct).</p>${users.map(u=>`<div style="padding:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="checkbox" data-ua="${u.id}" ${u.shared?'checked':''}><b>${esc(u.username)}</b><span class="mut">${(u.balance/100).toFixed(2)} credit</span><input type="number" step="0.01" id="am${u.id}" placeholder="Credit" style="width:110px"><button type="button" class="btn sm" data-ub="${u.id}">Add</button></div>`).join('')||'<p class="sub">No users yet.</p>'}`;
+      $$('[data-ua]').forEach(el=>el.onchange=()=>run(async()=>{await api('/supplier/users/'+el.dataset.ua,'POST',{shared:el.checked});toast('Access updated')}));
+      $$('[data-ub]').forEach(el=>el.onclick=()=>run(async()=>{el.disabled=true;try{await api('/supplier/users/'+el.dataset.ub,'POST',{amount:val('am'+el.dataset.ub)});toast('Credit updated');await drawUsers()}finally{el.disabled=false}}));
+    };
+    await drawUsers();
+  }
+  $('#sc').onclick=()=>run(async()=>{
+    const r=await api('/supplier/services','POST',{url:val('su'),username:val('sn'),key:val('sk')});
+    const on=new Set(r.allowed.map(s=>s.id));
+    $('#sl').innerHTML=`<p class="sub">Tick the services to allow (maximum 100).</p><input id="sq" placeholder="Search services" autocomplete="off">
+      ${r.services.map(s=>`<label data-s="${esc((s.group+' '+s.name).toLowerCase())}" style="display:flex;gap:10px;padding:8px 0;align-items:flex-start"><input type="checkbox" data-sid="${esc(s.id)}" ${on.has(s.id)?'checked':''}><span><b>${esc(s.name)}</b><br><span class="mut">${esc(s.group)} · cost ${esc(s.credit)} · ${esc(s.time)}</span>${sup?`<br><input type="number" step="0.01" min="0" data-price="${esc(s.id)}" value="${esc(r.allowed.find(x=>x.id===s.id)?.price??s.credit)}" style="width:110px"> <span class="mut">price for users</span>`:''}</span></label>`).join('')}
+      <button type="button" class="btn pri block" id="ss">Save allowed services</button>`;
+    $('#sq').oninput=()=>$$('#sl [data-s]').forEach(el=>el.style.display=el.dataset.s.includes(val('sq').toLowerCase())?'flex':'none');
+    $('#ss').onclick=()=>run(async()=>{const x=await api('/supplier/allowed','POST',{ids:$$('#sl [data-sid]:checked').map(e=>e.dataset.sid),prices:Object.fromEntries($$('#sl [data-price]').map(e=>[e.dataset.price,e.value]))});toast(x.count+' service(s) allowed')});
+  });
 }
 async function vPayments(){
   const g=await api('/gateway'),bn=g.binance||{enabled:false,currency:'USDT',apiKey:'',hasSecret:false},j=g.jazzcash;
