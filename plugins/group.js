@@ -1,3 +1,4 @@
+const { fetchPost, hasContent } = require('../lib/channel');
 const { cmd } = require('../lib/commands');
 const config = require('../config');
 const { publishRules, broadcastQuoted } = require('../lib/rules');
@@ -477,7 +478,20 @@ cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, desc: 'Reply to
   let r;
   try {
     await tell('📤 Forwarding started…');
-    const original = c.session.posts?.get(`${c.from}:${ci.stanzaId}`);
+    const cached = c.session.posts?.get(`${c.from}:${ci.stanzaId}`);
+    let original = hasContent(cached?.message) ? cached : null;
+    let fetchInfo = '';
+    if (!original && c.from.endsWith('@newsletter')) {
+      try {
+        const found = await fetchPost(c.sock, c.from, ci.stanzaId);
+        fetchInfo = found.info;
+        if (hasContent(found.message)) original = { message: found.message, key: { server_id: found.serverId } };
+      } catch (e) { fetchInfo = e.message; }
+    }
+    const source = original?.message || ci.quotedMessage;
+    if (c.from.endsWith('@newsletter') && !hasContent(source)) {
+      return tell(`❌ Forward failed: could not read this post (${fetchInfo}).\nForward the post to your "Message yourself" chat and reply ${c.prefix}forward there.`);
+    }
     let channel = null, channelLink = c.settings.rules.channelLink;
     if (c.from.endsWith('@newsletter')) {
       const meta = await Promise.race([
@@ -489,9 +503,12 @@ cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, desc: 'Reply to
       channel = { jid: c.from, name, serverId: original?.key?.server_id || original?.newsletterServerId || ci.stanzaId };
       if (!channelLink && invite) channelLink = `https://whatsapp.com/channel/${invite}`;
     }
-    console.log(`[forward] original=${original ? Object.keys(original.message).join(',') : 'not cached'} quoted=${Object.keys(ci.quotedMessage).join(',')}`);
+    // A Channel post that was forwarded to a private chat keeps its Channel badge.
+    const from = Object.values(source).find(v => v?.contextInfo?.forwardedNewsletterMessageInfo)?.contextInfo.forwardedNewsletterMessageInfo;
+    if (!channel && from) channel = { jid: from.newsletterJid, name: from.newsletterName, serverId: from.serverMessageId };
+    console.log(`[forward] ${fetchInfo} original=${original ? Object.keys(original.message).join(',') : 'not cached'} quoted=${Object.keys(ci.quotedMessage).join(',')}`);
     r = await broadcastQuoted({
-      sock: c.sock, session: c.session, quoted: original?.message || ci.quotedMessage, channel,
+      sock: c.sock, session: c.session, quoted: source, channel,
       quotedKey: { remoteJid: c.from, id: ci.stanzaId, participant: ci.participant },
       channelLink,
     });
