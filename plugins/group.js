@@ -477,10 +477,23 @@ cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, desc: 'Reply to
   let r;
   try {
     await tell('📤 Forwarding started…');
+    const original = c.session.posts?.get(`${c.from}:${ci.stanzaId}`);
+    let channel = null, channelLink = c.settings.rules.channelLink;
+    if (c.from.endsWith('@newsletter')) {
+      const meta = await Promise.race([
+        Promise.resolve(c.sock.newsletterMetadata?.('jid', c.from)).catch(() => null),
+        new Promise(done => setTimeout(done, 10000).unref?.()),
+      ]);
+      const name = meta?.name || meta?.thread_metadata?.name?.text || 'Channel';
+      const invite = meta?.invite || meta?.thread_metadata?.invite;
+      channel = { jid: c.from, name, serverId: original?.key?.server_id || original?.newsletterServerId || ci.stanzaId };
+      if (!channelLink && invite) channelLink = `https://whatsapp.com/channel/${invite}`;
+    }
+    console.log(`[forward] original=${original ? Object.keys(original.message).join(',') : 'not cached'} quoted=${Object.keys(ci.quotedMessage).join(',')}`);
     r = await broadcastQuoted({
-      sock: c.sock, session: c.session, quoted: ci.quotedMessage,
+      sock: c.sock, session: c.session, quoted: original?.message || ci.quotedMessage, channel,
       quotedKey: { remoteJid: c.from, id: ci.stanzaId, participant: ci.participant },
-      channelLink: c.settings.rules.channelLink,
+      channelLink,
     });
   } catch (e) {
     console.error('[forward]', e);
