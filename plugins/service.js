@@ -22,11 +22,11 @@ cmd({ name: 'service', alias: ['services'], category: 'store', noCooldown: true,
   if (!c.isOwner && (!acc || !acc.active)) return c.reply('❌ Your account is not available. Please contact the admin.');
   const src = credits.source(c.admin);
   const price = s => {
-    if (acc) { const v = credits.retailOf(c.admin, s.id); return v ? config.money(v) : ''; }
+    if (acc) { const v = credits.retailOf(c.admin, s.id, acc.phone); return v ? config.money(v) : ''; }
     const own = src?.shared ? credits.money(credits.priceOf(s)) : s.credit;
     return own ? `${own} credit` : '';
   };
-  const services = (src?.cfg.allowed || []).filter(s => !acc || credits.retailOf(c.admin, s.id));
+  const services = (src?.cfg.allowed || []).filter(s => !acc || credits.retailOf(c.admin, s.id, acc.phone));
   const balance = () => {
     if (acc) return `\n💰 Balance: *${config.money(D.getCustomerAccount(c.admin.id, acc.phone)?.balance || 0)}*`;
     return src?.shared ? `\n💰 Balance: *${credits.money(credits.access(c.admin.id).balance)} credit*` : '';
@@ -49,7 +49,7 @@ cmd({ name: 'service', alias: ['services'], category: 'store', noCooldown: true,
     return c.reply('❌ Cancelled.');
   }
   if (!input || !ctx) {
-    if (!services.length) return c.reply(acc ? 'ℹ️ No service is available right now.' : 'ℹ️ No service available. Connect your API in Panel → API Services, or ask the admin for access.');
+    if (!services.length) return c.reply(acc ? 'ℹ️ No service is allowed for your number yet. Please contact the admin.' : 'ℹ️ No service available. Connect your API in Panel → API Services, or ask the admin for access.');
     save({ step: 'service', services });
     return c.reply('🧾 *Select a service* (reply with the number)\n\n' +
       services.map((s, i) => `*${i + 1}.* ${s.name}${price(s) ? ` (${price(s)})` : ''}`).join('\n') + `\n${balance()}\n0 = cancel`);
