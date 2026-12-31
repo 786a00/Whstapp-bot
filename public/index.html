@@ -1803,6 +1803,7 @@ async function vWallets(){
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn pri sm" data-wadd="${esc(c.phone)}" data-wlbl="${esc(c.label)}">+ Add</button>
         <button class="btn sm" data-wsub="${esc(c.phone)}" data-wlbl="${esc(c.label)}">- Deduct</button>
+        <button class="btn sm" data-wsvc="${esc(c.phone)}">Services</button>
         <button class="btn sm" data-wlog="${c.id}" data-wph="${esc(c.phone)}">Ledger</button>
         <button class="btn sm" data-wtog="${c.id}" data-wact="${c.active?1:0}">${c.active?'Suspend':'Activate'}</button>
         <button class="btn danger sm" data-wdel="${c.id}" aria-label="Delete">${ic('trash',14)}</button>
@@ -1822,6 +1823,17 @@ async function vWallets(){
   $('#ws').onchange=()=>{if($('#ws').value.trim()!==wSearch){wSearch=$('#ws').value.trim();vWallets()}};
   $$('[data-wadd]').forEach(b=>b.onclick=()=>openAdjustModal(b.dataset.wadd,b.dataset.wlbl,'add'));
   $$('[data-wsub]').forEach(b=>b.onclick=()=>openAdjustModal(b.dataset.wsub,b.dataset.wlbl,'deduct'));
+  $$('[data-wsvc]').forEach(b=>b.onclick=()=>run(async()=>{
+    const phone=b.dataset.wsvc;
+    const {services}=await api('/supplier/client/'+encodeURIComponent(phone));
+    modal({title:'Allow services · +'+phone,
+      html:services.length?`<p class="sub">Tick a service and set this client's price.</p>${services.map(s=>`<div class="svc-item"><label class="svc-pick"><input type="checkbox" data-cs="${esc(s.id)}" ${s.allowed?'checked':''}><span><b>${esc(s.name)}</b><span class="mut">Your cost: ${esc(s.cost||'-')} credit</span></span></label><div class="svc-price"><span class="mut">Client price</span><input class="inp" type="number" step="0.01" min="0" data-cp="${esc(s.id)}" value="${esc(s.price)}"></div></div>`).join('')}`:'<p class="sub">No service yet. Open API Services, connect the API and save allowed services first.</p>',
+      actions:services.length?[{label:'Cancel'},{label:'Save',cls:'pri',fn:async()=>{
+        const out=Object.fromEntries($$('[data-cs]:checked').map(e=>[e.dataset.cs,$$('[data-cp]').find(p=>p.dataset.cp===e.dataset.cs).value]));
+        const r=await api('/supplier/client/'+encodeURIComponent(phone),'POST',{services:out});
+        toast(r.count+' service(s) allowed for +'+phone);
+      }}]:[{label:'Close'}]});
+  }));
   $$('[data-wlog]').forEach(b=>b.onclick=()=>run(async()=>{
     const rows=await api('/customers/txns?customerId='+b.dataset.wlog);
     modal({
@@ -1951,8 +1963,8 @@ async function vLinks(){
 async function drawRetail(){
   const {services}=await api('/supplier/retail'),el=$('#su-retail');
   if(!el)return;
-  el.innerHTML=`<h2>Customer prices</h2><p class="sub">Customers pay from their wallet balance. A service without a price is not shown to them.</p>${services.map(s=>`<div class="svc-item"><b>${esc(s.name)}</b><div class="mut">Your cost: ${esc(s.cost||'-')} credit</div><div class="svc-add"><input class="inp" type="number" step="0.01" min="0" data-rp="${esc(s.id)}" value="${esc(s.price)}" placeholder="Customer price"><span class="mut">${esc(me?.currency||'')}</span></div></div>`).join('')||'<p class="sub">No service yet. Save allowed services first.</p>'}${services.length?'<button type="button" class="btn pri block" id="rsave">Save customer prices</button>':''}`;
-  if($('#rsave'))$('#rsave').onclick=()=>run(async()=>{await api('/supplier/retail','POST',{prices:Object.fromEntries($$('[data-rp]').map(e=>[e.dataset.rp,e.value]))});toast('Customer prices saved')});
+  el.innerHTML=`<h2>Default customer prices</h2><p class="sub">Pre-filled when you allow a service to a client. To allow one, open Clients and press Services on that number.</p>${services.map(s=>`<div class="svc-item"><b>${esc(s.name)}</b><div class="mut">Your cost: ${esc(s.cost||'-')} credit</div><div class="svc-add"><input class="inp" type="number" step="0.01" min="0" data-rp="${esc(s.id)}" value="${esc(s.price)}" placeholder="Customer price"><span class="mut">${esc(me?.currency||'')}</span></div></div>`).join('')||'<p class="sub">No service yet. Save allowed services first.</p>'}${services.length?'<button type="button" class="btn pri block" id="rsave">Save default prices</button>':''}`;
+  if($('#rsave'))$('#rsave').onclick=()=>run(async()=>{await api('/supplier/retail','POST',{prices:Object.fromEntries($$('[data-rp]').map(e=>[e.dataset.rp,e.value]))});toast('Default prices saved')});
 }
 async function vSupplier(){
   const sup=me.role==='super';
