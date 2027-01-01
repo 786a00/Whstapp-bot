@@ -22,11 +22,12 @@ cmd({ name: 'service', alias: ['services'], category: 'store', noCooldown: true,
   if (!c.isOwner && (!acc || !acc.active)) return c.reply('❌ Your account is not available. Please contact the admin.');
   const src = credits.source(c.admin);
   const price = s => {
+    if (acc && credits.freeRule(c.admin, s.id, acc.phone)) return 'FREE';
     if (acc) { const v = credits.retailOf(c.admin, s.id, acc.phone); return v ? config.money(v) : ''; }
     const own = src?.shared ? credits.money(credits.priceOf(s)) : s.credit;
     return own ? `${own} credit` : '';
   };
-  const services = (src?.cfg.allowed || []).filter(s => !acc || credits.retailOf(c.admin, s.id, acc.phone));
+  const services = (src?.cfg.allowed || []).filter(s => !acc || price(s));
   const balance = () => {
     if (acc) return `\n💰 Balance: *${config.money(D.getCustomerAccount(c.admin.id, acc.phone)?.balance || 0)}*`;
     return src?.shared ? `\n💰 Balance: *${credits.money(credits.access(c.admin.id).balance)} credit*` : '';
