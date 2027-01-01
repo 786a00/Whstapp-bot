@@ -458,7 +458,8 @@ cmd({ name: 'update', alias: ['notice'], category: G, owner: true, desc: 'Send a
   await reportBroadcastResult(c, summary);
 }});
 
-cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, desc: 'Reply to a post (in your Channel or a group) with .forward to send that exact post to every group', run: async c => {
+// plain = send only the text / media, with no Channel badge and no Channel link
+const forwardPost = plain => async c => {
   // Status messages from a Channel or group go to your own private chat, so followers/members never see them.
   const selfNum = c.num(c.sock.user?.id || '');
   const isPublic = c.isGroup || c.from.endsWith('@newsletter');
@@ -493,7 +494,7 @@ cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, desc: 'Reply to
       return tell(`❌ Forward failed: could not read this post (${fetchInfo}).\nForward the post to your "Message yourself" chat and reply ${c.prefix}forward there.`);
     }
     let channel = null, channelLink = c.settings.rules.channelLink;
-    if (c.from.endsWith('@newsletter')) {
+    if (!plain && c.from.endsWith('@newsletter')) {
       const meta = await Promise.race([
         Promise.resolve(c.sock.newsletterMetadata?.('jid', c.from)).catch(() => null),
         new Promise(done => setTimeout(done, 10000).unref?.()),
@@ -505,12 +506,12 @@ cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, desc: 'Reply to
     }
     // A Channel post that was forwarded to a private chat keeps its Channel badge.
     const from = Object.values(source).find(v => v?.contextInfo?.forwardedNewsletterMessageInfo)?.contextInfo.forwardedNewsletterMessageInfo;
-    if (!channel && from) channel = { jid: from.newsletterJid, name: from.newsletterName, serverId: from.serverMessageId };
+    if (!plain && !channel && from) channel = { jid: from.newsletterJid, name: from.newsletterName, serverId: from.serverMessageId };
     console.log(`[forward] ${fetchInfo} original=${original ? Object.keys(original.message).join(',') : 'not cached'} quoted=${Object.keys(ci.quotedMessage).join(',')}`);
     r = await broadcastQuoted({
-      sock: c.sock, session: c.session, quoted: source, channel,
+      sock: c.sock, session: c.session, quoted: source, channel, plain,
       quotedKey: { remoteJid: c.from, id: ci.stanzaId, participant: ci.participant },
-      channelLink,
+      channelLink: plain ? '' : channelLink,
     });
   } catch (e) {
     console.error('[forward]', e);
@@ -522,7 +523,10 @@ cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, desc: 'Reply to
   let summary = `📢 Post forwarded to *${r.sentCount}/${r.total}* group(s)${r.aborted ? ' _(stopped early due to WhatsApp safety/restriction check)_' : ''}.`;
   if (r.failed.length) summary += `\nFailed: ${r.failed.length} (last error: ${r.failed[r.failed.length - 1]})`;
   await tell(summary);
-}});
+};
+
+cmd({ name: 'forward', alias: ['fwd'], category: G, owner: true, desc: 'Reply to a post with .forward: send it to every group with the Channel link', run: forwardPost(false) });
+cmd({ name: 'push', category: G, owner: true, desc: 'Reply to a post with .push: send only its text / photo to every group, without the Channel', run: forwardPost(true) });
 
 cmd({ name: 'postupdate', alias: ['postchannel'], category: G, owner: true, desc: 'Post an update + rules to a Group or Channel', run: async c => {
   const body = c.text.replace(new RegExp('^' + c.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:postupdate|postchannel)\\s*', 'i'), '').trim();
