@@ -1966,20 +1966,33 @@ async function drawRetail(){
   el.innerHTML=`<h2>Default customer prices</h2><p class="sub">Pre-filled when you allow a service to a client. To allow one, open Clients and press Services on that number.</p>${services.map(s=>`<div class="svc-item"><b>${esc(s.name)}</b><div class="mut">Your cost: ${esc(s.cost||'-')} credit</div><div class="svc-add"><input class="inp" type="number" step="0.01" min="0" data-rp="${esc(s.id)}" value="${esc(s.price)}" placeholder="Customer price"><span class="mut">${esc(me?.currency||'')}</span></div></div>`).join('')||'<p class="sub">No service yet. Save allowed services first.</p>'}${services.length?'<button type="button" class="btn pri block" id="rsave">Save default prices</button>':''}`;
   if($('#rsave'))$('#rsave').onclick=()=>run(async()=>{await api('/supplier/retail','POST',{prices:Object.fromEntries($$('[data-rp]').map(e=>[e.dataset.rp,e.value]))});toast('Default prices saved')});
 }
+async function drawFree(data){
+  const d=data||await api('/supplier/free'),el=$('#su-free');
+  if(!el)return;
+  el.innerHTML=`<h2>Free services</h2><p class="sub">Customers use ticked services without balance until the time ends. Each order still uses your supplier credit.</p>${d.services.map(s=>`<div class="svc-item"><label class="svc-pick"><input type="checkbox" data-fs="${esc(s.id)}"><span><b>${esc(s.name)}</b></span></label></div>`).join('')||'<p class="sub">Save allowed services first.</p>'}
+  <label class="field"><span>Number (empty = everyone, including new users)</span><input id="fphone" inputmode="numeric" placeholder="923001234567"></label>
+  <label class="field"><span>Free for</span><select id="fhours"><option value="24">24 hours</option><option value="168">7 days</option><option value="720">30 days</option><option value="8760">1 year</option><option value="17520">2 years</option></select></label>
+  <label class="field"><span>Orders per number per 24 hours (0 = unlimited)</span><input id="flimit" type="number" min="0" value="1"></label>
+  <button type="button" class="btn pri block" id="fadd">Make free</button>
+  ${d.rules.map(r=>`<div class="svc-item"><div class="svc-head"><div class="svc-who"><b>${esc(r.name)}</b><span class="mut">${r.phone==='*'?'Everyone':'+'+esc(r.phone)} · until ${esc(new Date(r.until).toLocaleString())} · limit ${r.limit||'none'}</span></div><button type="button" class="btn sm" data-fx="${esc(r.key)}">Remove</button></div></div>`).join('')}`;
+  $('#fadd').onclick=()=>run(async()=>{const x=await api('/supplier/free','POST',{ids:$$('[data-fs]:checked').map(e=>e.dataset.fs),phone:val('fphone'),hours:val('fhours'),limit:val('flimit')});toast('Free offer saved');await drawFree(x)});
+  $$('[data-fx]').forEach(b=>b.onclick=()=>run(async()=>drawFree(await api('/supplier/free','POST',{remove:b.dataset.fx}))));
+}
 async function vSupplier(){
   const sup=me.role==='super';
   const mine=await api('/supplier/me');
   const shared=mine.shared?`<div class="card"><h2>Admin services</h2><p class="sub">Credit balance: <b>${esc(mine.balance)}</b></p>${mine.services.map(x=>`<p>${esc(x.name)} · ${esc(x.price)} credit</p>`).join('')||'<p class="sub">Your own API is in use, or no service is available yet.</p>'}</div>`:'';
   let d;
-  if(sup||me.running)d=await api('/supplier');else{main(`<div class="pagehead"><div><h1>API Services</h1></div></div>${shared||'<div class="card"><p class="sub">Ask the admin for service access.</p></div>'}${mine.shared?'<div class="card" id="su-retail"></div>':''}`);if(mine.shared)await drawRetail();return}
+  if(sup||me.running)d=await api('/supplier');else{main(`<div class="pagehead"><div><h1>API Services</h1></div></div>${shared||'<div class="card"><p class="sub">Ask the admin for service access.</p></div>'}${mine.shared?'<div class="card" id="su-retail"></div><div class="card" id="su-free"></div>':''}`);if(mine.shared){await drawRetail();await drawFree()}return}
   main(`<div class="pagehead"><div><h1>API Services</h1><span class="pagehead-sub">Connect your supplier (Dhru Fusion API), then choose which services .service offers.</span></div></div>
   ${shared}<div class="card"><label class="field"><span>API URL</span><input id="su" value="${esc(d.url)}" placeholder="https://supplier.com" autocomplete="off"></label>
   <label class="field"><span>Username</span><input id="sn" value="${esc(d.username)}" autocomplete="off"></label>
   <label class="field"><span>API Access Key</span><input id="sk" type="password" autocomplete="new-password" placeholder="${d.connected?'saved (leave blank to keep)':'Enter API key'}"></label>
   <button type="button" class="btn pri" id="sc">Connect & load services</button></div>
   <div class="card"><h2>Test API</h2><p class="sub">Checks the saved API. No order is placed and no credit is used.</p><label class="field"><span>Order reference (optional)</span><input id="tref" autocomplete="off"></label><button type="button" class="btn sm" id="tbtn">Test API</button><div id="tout"></div></div>
-  <div class="card" id="sl"><p class="sub">${d.allowed.length} service(s) allowed. Press the button above to view or change them.</p></div><div class="card" id="su-retail"></div>${sup?'<div class="card" id="su-users"></div>':''}`);
+  <div class="card" id="sl"><p class="sub">${d.allowed.length} service(s) allowed. Press the button above to view or change them.</p></div><div class="card" id="su-retail"></div><div class="card" id="su-free"></div>${sup?'<div class="card" id="su-users"></div>':''}`);
   await drawRetail();
+  await drawFree();
   if(sup){
     const drawUsers=async()=>{
       const {users}=await api('/supplier/users');
@@ -2004,7 +2017,7 @@ async function vSupplier(){
       ${r.services.map(s=>`<div class="svc-item" data-s="${esc((s.group+' '+s.name).toLowerCase())}"><label class="svc-pick"><input type="checkbox" data-sid="${esc(s.id)}" ${on.has(s.id)?'checked':''}><span><b>${esc(s.name)}</b><span class="mut">${esc(s.group)} · cost ${esc(s.credit)} · ${esc(s.time)}</span></span></label>${sup?`<div class="svc-price"><span class="mut">Price for users</span><input class="inp" type="number" step="0.01" min="0" data-price="${esc(s.id)}" value="${esc(r.allowed.find(x=>x.id===s.id)?.price??s.credit)}"></div>`:''}</div>`).join('')}
       <button type="button" class="btn pri block" id="ss">Save allowed services</button>`;
     $('#sq').oninput=()=>$$('#sl [data-s]').forEach(el=>el.style.display=el.dataset.s.includes(val('sq').toLowerCase())?'':'none');
-    $('#ss').onclick=()=>run(async()=>{const x=await api('/supplier/allowed','POST',{ids:$$('#sl [data-sid]:checked').map(e=>e.dataset.sid),prices:Object.fromEntries($$('#sl [data-price]').map(e=>[e.dataset.price,e.value]))});toast(x.count+' service(s) allowed');await drawRetail()});
+    $('#ss').onclick=()=>run(async()=>{const x=await api('/supplier/allowed','POST',{ids:$$('#sl [data-sid]:checked').map(e=>e.dataset.sid),prices:Object.fromEntries($$('#sl [data-price]').map(e=>[e.dataset.price,e.value]))});toast(x.count+' service(s) allowed');await drawRetail();await drawFree()});
   });
 }
 async function vPayments(){
