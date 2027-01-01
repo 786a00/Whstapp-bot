@@ -34,7 +34,7 @@ cmd({ name: 'all', category: 'group', owner: true, noCooldown: true, desc: '.all
     const todo = groups.length - groups.filter(fresh).length;
     await send(`🔎 ${groups.length} group(s), ${groups.length - todo} already saved. Collecting ${todo} slowly (about ${Math.ceil(todo * 10 / 60)} minute(s), longer if WhatsApp asks us to wait).`);
 
-    let lines = [], count = 0, failed = 0, pauses = 0, stopped = '';
+    let lines = [], count = 0, failed = 0, pauses = 0, streak = 0, stopped = '';
     const flush = async () => {
       for (let i = 0; i < lines.length; i += 40) await send(lines.slice(i, i + 40).join('\n\n'));
       lines = [];
@@ -47,14 +47,23 @@ cmd({ name: 'all', category: 'group', owner: true, noCooldown: true, desc: '.all
       const g = ordered[i];
       if (!fresh(g)) {
         try {
-          cache[g.id] = { code: await c.sock.groupInviteCode(g.id), at: Date.now() };
+          let timer;
+          const code = await Promise.race([
+            c.sock.groupInviteCode(g.id),
+            new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('no reply')), 20000); }),
+          ]).finally(() => clearTimeout(timer));
+          cache[g.id] = { code, at: Date.now() };
+          streak = 0;
           c.save();
         } catch (e) {
-          if (!isLimit(e)) failed++;
+          // Several silent requests in a row mean the same as a limit: wait.
+          const silent = /no reply|timed? ?out/i.test(e?.message || '') && ++streak >= 3;
+          if (!isLimit(e) && !silent) failed++;
           else if (++pauses > MAX_PAUSES) { stopped = 'WhatsApp limit'; break; }
           else {
             await flush();
             await send(`⏸ WhatsApp limit reached at ${count}/${groups.length}. Continuing automatically in ${PAUSE / 60000} minutes. ${c.prefix}all stop cancels.`);
+            streak = 0;
             for (let t = 0; t < PAUSE / 5000 && !halted(); t++) await sleep(5000);
             i--; // try this group again
           }
@@ -64,6 +73,7 @@ cmd({ name: 'all', category: 'group', owner: true, noCooldown: true, desc: '.all
         await sleep(8000 + Math.random() * 4000);
       }
       lines.push(`*${++count}. ${g.subject || 'Group'}*\nhttps://chat.whatsapp.com/${cache[g.id].code}`);
+      if (lines.length >= 10) await flush(); // show progress while collecting
     }
     await flush();
     await send(`✅ ${count}/${groups.length} links listed.${failed ? ` Not allowed or failed: ${failed}.` : ''}${stopped ? ` Stopped early (${stopped}). Run the command again later; saved links are kept.` : ''}`);
